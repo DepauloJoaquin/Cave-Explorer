@@ -37,6 +37,13 @@ export function createChunkPhysics(chunk, chunkX, chunkY) {
     // Celdas ya incluidas en algún rectángulo
     const visited = new Uint8Array(cells.length);
 
+    // Se guardan los rectángulos que se crean (en celdas LOCALES del
+    // chunk) para poder dibujarlos en pantalla con la vista de depuración
+    // "Greedy meshing" (tecla M). Formato plano: x, y, ancho, alto, x, y...
+    // Solo números; el array se reutiliza cada vez que se rehace el chunk.
+    const rects = chunk.physicsRects ?? (chunk.physicsRects = []);
+    rects.length = 0;
+
     for (let y = 0; y < CHUNK_CELLS; y++) {
         for (let x = 0; x < CHUNK_CELLS; x++) {
 
@@ -88,6 +95,8 @@ export function createChunkPhysics(chunk, chunkX, chunkY) {
                     visited[(y + dy) * CHUNK_CELLS + x + dx] = 1;
                 }
             }
+
+            rects.push(x, y, width, height);
 
             const pixelWidth = width * CELL_SIZE;
             const pixelHeight = height * CELL_SIZE;

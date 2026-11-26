@@ -313,30 +313,41 @@ export function isParticle(e) {
 }
 
 // Color de un cuerpo incandescente según su temperatura (°C)
+//
+// OPTIMIZADO: esta función se llama por CADA partícula de lava en cada
+// frame. Antes creaba la tabla de colores (7 arrays) en cada llamada y
+// usaba destructuring ([t1, r1, ...] = ...), que también crea basura.
+// Ahora la tabla es un array tipado plano creado UNA sola vez:
+//   [temp, r, g, b,  temp, r, g, b,  ...]
+const GLOW_STOPS = new Float32Array([
+    450, 70, 8, 2,
+    700, 150, 22, 6,
+    900, 220, 60, 12,
+    1100, 255, 120, 30,
+    1400, 255, 200, 90,
+    1800, 255, 245, 200
+]);
+const GLOW_COUNT = GLOW_STOPS.length / 4;
+const GLOW_FIRST = (70 << 16) | (8 << 8) | 2;
+const GLOW_LAST = (255 << 16) | (245 << 8) | 200;
+
 export function incandescentColor(t) {
-    const stops = [
-        [450, 70, 8, 2],
-        [700, 150, 22, 6],
-        [900, 220, 60, 12],
-        [1100, 255, 120, 30],
-        [1400, 255, 200, 90],
-        [1800, 255, 245, 200]
-    ];
+    if (t <= GLOW_STOPS[0]) return GLOW_FIRST;
 
-    if (t <= stops[0][0]) return (stops[0][1] << 16) | (stops[0][2] << 8) | stops[0][3];
+    for (let i = 1; i < GLOW_COUNT; i++) {
+        const b1 = i * 4;          // inicio del tramo actual
+        const t1 = GLOW_STOPS[b1];
 
-    for (let i = 1; i < stops.length; i++) {
-        const [t1, r1, g1, b1] = stops[i];
         if (t <= t1) {
-            const [t0, r0, g0, b0] = stops[i - 1];
+            const b0 = b1 - 4;     // inicio del tramo anterior
+            const t0 = GLOW_STOPS[b0];
             const f = (t - t0) / (t1 - t0);
-            const r = Math.round(r0 + (r1 - r0) * f);
-            const g = Math.round(g0 + (g1 - g0) * f);
-            const b = Math.round(b0 + (b1 - b0) * f);
+            const r = Math.round(GLOW_STOPS[b0 + 1] + (GLOW_STOPS[b1 + 1] - GLOW_STOPS[b0 + 1]) * f);
+            const g = Math.round(GLOW_STOPS[b0 + 2] + (GLOW_STOPS[b1 + 2] - GLOW_STOPS[b0 + 2]) * f);
+            const b = Math.round(GLOW_STOPS[b0 + 3] + (GLOW_STOPS[b1 + 3] - GLOW_STOPS[b0 + 3]) * f);
             return (r << 16) | (g << 8) | b;
         }
     }
 
-    const last = stops[stops.length - 1];
-    return (last[1] << 16) | (last[2] << 8) | last[3];
+    return GLOW_LAST;
 }

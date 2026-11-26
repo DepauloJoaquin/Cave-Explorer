@@ -131,7 +131,9 @@ export class Lighting {
         );
 
         // Dibujar luces de líquidos
-        for (const light of lights) {
+        // for con índice: no crea un iterador nuevo cada frame
+        for (let k = 0; k < lights.length; k++) {
+            const light = lights[k];
             this.drawLight(
                 light.x + worldLayer.x,
                 light.y + worldLayer.y,

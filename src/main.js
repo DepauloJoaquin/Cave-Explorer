@@ -148,6 +148,11 @@ toolPanel.addToggle('Chunks', 'c', (on) => {
   gridOverlay.showChunks = on;
 }, '#ffc43d');
 
+// M: rectángulos de colisión del greedy meshing (terrainPhysics.js)
+toolPanel.addToggle('Greedy meshing', 'm', (on) => {
+  gridOverlay.showMesh = on;
+}, '#9dff7a');
+
 let infoInterval = 0;
 let streamingInterval = 0;
 

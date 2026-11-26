@@ -14,6 +14,15 @@
 
 import { CELL_SIZE, CHUNK_CELLS, CHUNK_PIXELS } from '../terrain/config.js';
 
+// Colores para los rectángulos del greedy meshing (se arman una vez)
+const MESH_COLORS = [
+    [255, 99, 132], [54, 162, 235], [255, 206, 86], [75, 192, 192],
+    [153, 102, 255], [255, 159, 64], [120, 220, 90], [240, 90, 200]
+].map(([r, g, b]) => ({
+    fill: `rgba(${r}, ${g}, ${b}, 0.28)`,
+    line: `rgba(${r}, ${g}, ${b}, 0.95)`
+}));
+
 export class GridOverlay {
     constructor(gameContainer) {
         this.canvas = document.createElement('canvas');
@@ -31,6 +40,7 @@ export class GridOverlay {
         // Qué se dibuja (los botones del panel cambian estos valores)
         this.showCells = false;
         this.showChunks = false;
+        this.showMesh = false;   // rectángulos del greedy meshing
 
         this.cleared = true;
 
@@ -58,7 +68,7 @@ export class GridOverlay {
     draw(worldLayer, mouse, terrain) {
         const ctx = this.ctx;
 
-        if (!this.showCells && !this.showChunks) {
+        if (!this.showCells && !this.showChunks && !this.showMesh) {
             if (!this.cleared) {
                 ctx.clearRect(0, 0, this.width, this.height);
                 this.cleared = true;
@@ -78,6 +88,11 @@ export class GridOverlay {
         const top = -oy;
         const right = left + this.width;
         const bottom = top + this.height;
+
+        // Primero los rectángulos, para que la grilla quede encima
+        if (this.showMesh) {
+            this.drawMesh(ctx, left, top, right, bottom, ox, oy, terrain);
+        }
 
         if (this.showCells) {
             this.drawLines(ctx, CELL_SIZE, left, top, right, bottom, ox, oy,
@@ -165,6 +180,54 @@ export class GridOverlay {
                     '#ffc43d'
                 );
             }
+        }
+    }
+
+    // Rectángulos de colisión que el greedy meshing le pasó a LiquidFun
+    // (terrainPhysics.js los guarda en chunk.physicsRects). Cada uno se
+    // pinta de un color distinto para ver dónde termina y empieza el
+    // siguiente. En cada chunk se muestra cuántos rectángulos hay contra
+    // cuántas celdas sólidas: sin greedy meshing habría uno por celda.
+    drawMesh(ctx, left, top, right, bottom, ox, oy, terrain) {
+        ctx.lineWidth = 1;
+
+        for (const chunk of terrain.chunks.values()) {
+            const rects = chunk.physicsRects;
+            if (!rects) continue;
+
+            const baseX = chunk.chunkX * CHUNK_PIXELS;
+            const baseY = chunk.chunkY * CHUNK_PIXELS;
+
+            // Saltear chunks fuera de la pantalla
+            if (baseX > right || baseX + CHUNK_PIXELS < left ||
+                baseY > bottom || baseY + CHUNK_PIXELS < top) {
+                continue;
+            }
+
+            let solidCells = 0;
+
+            for (let r = 0; r < rects.length; r += 4) {
+                const w = rects[r + 2];
+                const h = rects[r + 3];
+                const sx = baseX + rects[r] * CELL_SIZE + ox;
+                const sy = baseY + rects[r + 1] * CELL_SIZE + oy;
+                const color = MESH_COLORS[(r >> 2) % MESH_COLORS.length];
+
+                ctx.fillStyle = color.fill;
+                ctx.fillRect(sx, sy, w * CELL_SIZE, h * CELL_SIZE);
+                ctx.strokeStyle = color.line;
+                ctx.strokeRect(sx + 0.5, sy + 0.5, w * CELL_SIZE - 1, h * CELL_SIZE - 1);
+
+                solidCells += w * h;
+            }
+
+            this.label(
+                ctx,
+                `${rects.length / 4} rectángulos · ${solidCells} celdas sólidas`,
+                baseX + ox + 6,
+                baseY + oy + 34,
+                '#9dff7a'
+            );
         }
     }
 

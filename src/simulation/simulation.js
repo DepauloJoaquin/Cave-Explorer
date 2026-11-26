@@ -95,6 +95,7 @@ export class Simulation {
         this.capacity = 0;
         this.spawnQueue = [];
         this.explosions = [];
+        this.views = [null, null];
         this.grid = new Map();
         this.spawnCarry = 0;
         this.cellValues = new Float64Array(1024);
@@ -133,7 +134,10 @@ export class Simulation {
         const terrain = this.terrain;
         const F = Box2D.HEAPF32;
         const U = Box2D.HEAPU8;
-        const views = [view(0), view(1)];
+        // Array reutilizado (no se crea uno nuevo en cada tick)
+        const views = this.views;
+        views[0] = view(0);
+        views[1] = view(1);
 
         this.ensure(views[0].count + views[1].count);
 

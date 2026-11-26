@@ -109,21 +109,28 @@ export function decodeTemp(hi, lo) {
 //   r,g,b,a = HEAPU8[col + i*4 + 0..3]     (elemento, temp, temp, latente)
 // pos y vel están divididos por 4 (>> 2) porque HEAPF32 se indexa de
 // a floats (4 bytes) y getPointer devuelve una dirección en bytes.
-export function view(index) {
-    const sys = SYSTEMS[index];
-    const count = sys.GetParticleCount();
+//
+// OPTIMIZACIÓN: se llama varias veces por frame, así que NO crea un
+// objeto nuevo cada vez. Hay un objeto fijo por sistema (VIEWS) que
+// se reutiliza y solo se le actualizan los números.
+const VIEWS = [
+    { sys: SYSTEMS[0], count: 0, pos: 0, vel: 0, col: 0 },
+    { sys: SYSTEMS[1], count: 0, pos: 0, vel: 0, col: 0 }
+];
 
-    if (count === 0) {
-        return { sys, count: 0 };
+export function view(index) {
+    const v = VIEWS[index];
+    const sys = v.sys;
+
+    v.count = sys.GetParticleCount();
+
+    if (v.count > 0) {
+        v.pos = Box2D.getPointer(sys.GetPositionBuffer()) >> 2;
+        v.vel = Box2D.getPointer(sys.GetVelocityBuffer()) >> 2;
+        v.col = Box2D.getPointer(sys.GetColorBuffer());
     }
 
-    return {
-        sys,
-        count,
-        pos: Box2D.getPointer(sys.GetPositionBuffer()) >> 2,
-        vel: Box2D.getPointer(sys.GetVelocityBuffer()) >> 2,
-        col: Box2D.getPointer(sys.GetColorBuffer())
-    };
+    return v;
 }
 
 // Destruir una partícula y marcarla (r = 0) para que nadie la lea
@@ -304,30 +311,71 @@ export function updateStreaming(terrain) {
 // filtro: metaballs a los líquidos, desenfoque a los gases).
 export const particleContainer = new Container();
 export const liquidGraphics = [];
-const graphicsById = [];
 
-const ORDER = { liquid: 0, powder: 1, gas: 2 };
+// -------------------------------------
+// TABLAS PRECALCULADAS (se arman UNA vez al cargar el archivo)
+// -------------------------------------
+// Consejo del profesor: en las funciones que corren cada frame no usar
+// strings, no crear objetos/arrays/funciones nuevas y precalcular todo
+// lo posible. Por eso todo lo que renderParticles necesita saber de un
+// elemento se guarda acá en arrays indexados por su id (un número):
+// leer KIND[id] es mucho más barato que comparar element.state === 'gas'.
 
-for (const element of [...ELEMENTS]
-    .filter((e) => e.state !== 'solid')
-    .sort((a, b) => ORDER[a.state] - ORDER[b.state])) {
+const KIND_NONE = 0;    // sólido o id inexistente: no se dibuja
+const KIND_LIQUID = 1;
+const KIND_POWDER = 2;
+const KIND_GAS = 3;
 
-    const graphics = new Graphics();
-    graphicsById[element.id] = graphics;
+const KIND = new Uint8Array(256);         // id -> tipo de dibujo
+const DRAW_COLOR = new Uint32Array(256);  // id -> color de render
+const DRAW_ALPHA = new Float32Array(256); // id -> transparencia (gases)
+const INCANDESCENT = new Uint8Array(256); // id -> 1 si el color depende de la temperatura
+const graphicsById = [];                  // id -> Graphics de PixiJS
+const graphicsList = [];                  // los mismos Graphics, sin huecos (para limpiarlos)
 
-    if (element.state === 'liquid') {
-        liquidGraphics.push(graphics);
-    } else if (element.state === 'gas') {
-        graphics.filters = [new BlurFilter({ strength: 7, quality: 2 })];
-        if (element.blend === 'add') graphics.blendMode = 'add';
+const GAS_RADIUS = RADIUS_PX * 1.15;
+const POWDER_SIZE = 7;
+const POWDER_HALF = POWDER_SIZE / 2;
+
+// Objeto "scratch" para el relleno de los gases: se reutiliza en vez de
+// crear { color, alpha } por cada partícula en cada frame.
+const GAS_FILL = { color: 0, alpha: 0.5 };
+
+// Orden de dibujo: líquidos abajo, después polvos y gases arriba.
+// (Este bloque corre una sola vez, al importar el archivo.)
+const DRAW_ORDER = [KIND_LIQUID, KIND_POWDER, KIND_GAS];
+const STATE_TO_KIND = { liquid: KIND_LIQUID, powder: KIND_POWDER, gas: KIND_GAS };
+
+for (const kind of DRAW_ORDER) {
+    for (const element of ELEMENTS) {
+        if (STATE_TO_KIND[element.state] !== kind) continue;
+
+        const id = element.id;
+        KIND[id] = kind;
+        DRAW_COLOR[id] = element.color ?? 0xffffff;
+        DRAW_ALPHA[id] = element.alpha ?? 0.5;
+        INCANDESCENT[id] = element.incandescent ? 1 : 0;
+
+        const graphics = new Graphics();
+        graphicsById[id] = graphics;
+        graphicsList.push(graphics);
+
+        if (kind === KIND_LIQUID) {
+            liquidGraphics.push(graphics);
+        } else if (kind === KIND_GAS) {
+            graphics.filters = [new BlurFilter({ strength: 7, quality: 2 })];
+            if (element.blend === 'add') graphics.blendMode = 'add';
+        }
+
+        particleContainer.addChild(graphics);
     }
-
-    particleContainer.addChild(graphics);
 }
 
+// Se ejecuta CADA FRAME, una vez por partícula: acá adentro solo hay
+// números, lecturas de arrays y variables ya creadas.
 export function renderParticles() {
-    for (const graphics of graphicsById) {
-        graphics?.clear();
+    for (let g = 0; g < graphicsList.length; g++) {
+        graphicsList[g].clear();
     }
 
     const F = Box2D.HEAPF32;
@@ -335,27 +383,29 @@ export function renderParticles() {
 
     for (let s = 0; s < 2; s++) {
         const v = view(s);
+        const pos = v.pos;
+        const col = v.col;
 
         for (let i = 0; i < v.count; i++) {
-            const base = v.col + i * 4;
-            const element = byId[U[base]];
-            if (!element) continue;
+            const base = col + i * 4;
+            const id = U[base];
+            const kind = KIND[id];
+            if (kind === KIND_NONE) continue;
 
-            const graphics = graphicsById[element.id];
-            const x = F[v.pos + i * 2] * METER;
-            const y = F[v.pos + i * 2 + 1] * METER;
+            const graphics = graphicsById[id];
+            const x = F[pos + i * 2] * METER;
+            const y = F[pos + i * 2 + 1] * METER;
 
-            let color = element.color;
+            const color = INCANDESCENT[id] === 1
+                ? incandescentColor(decodeTemp(U[base + 1], U[base + 2]))
+                : DRAW_COLOR[id];
 
-            if (element.incandescent) {
-                color = incandescentColor(decodeTemp(U[base + 1], U[base + 2]));
-            }
-
-            if (element.state === 'powder') {
-                graphics.rect(x - 3.5, y - 3.5, 7, 7).fill(color);
-            } else if (element.state === 'gas') {
-                graphics.circle(x, y, RADIUS_PX * 1.15)
-                    .fill({ color, alpha: element.alpha ?? 0.5 });
+            if (kind === KIND_POWDER) {
+                graphics.rect(x - POWDER_HALF, y - POWDER_HALF, POWDER_SIZE, POWDER_SIZE).fill(color);
+            } else if (kind === KIND_GAS) {
+                GAS_FILL.color = color;
+                GAS_FILL.alpha = DRAW_ALPHA[id];
+                graphics.circle(x, y, GAS_RADIUS).fill(GAS_FILL);
             } else {
                 graphics.circle(x, y, RADIUS_PX).fill(color);
             }
@@ -370,65 +420,163 @@ export function renderParticles() {
 // Las partículas que emiten luz (lava, ácido, fuego...) se agrupan en
 // una grilla de 100 px y cada grupo produce UNA luz en su centro, para
 // no dibujar una luz por partícula. lighting.js las dibuja.
-export function getFluidLights(playerX, playerY) {
-    const GRID_SIZE = 100;
-    const MAX_LIGHTS = 18;
-    const MAX_DISTANCE = 1100;
+//
+// OPTIMIZADO (consejos del profesor). Antes, cada frame:
+//   - armaba un STRING "id,gx,gy" por cada partícula que brilla,
+//   - creaba un Map, un objeto por grupo, un objeto por luz,
+//   - ordenaba con una función nueva (sort) y copiaba el array (slice).
+// Ahora todo se crea una sola vez acá arriba y se reutiliza:
+//   - la clave del grupo es un NÚMERO,
+//   - los grupos son arrays tipados (sumX, sumY, count...),
+//   - las luces son 18 objetos fijos que solo cambian sus valores.
 
-    const groups = new Map();
+const LIGHT_GRID = 100;      // tamaño de cada grupo (px)
+const MAX_LIGHTS = 18;
+const MAX_DISTANCE = 1100;   // solo luces cerca del jugador
+
+// Cuántas casillas de grupo entran en el área alrededor del jugador
+// (2 * 1100 / 100 = 22, +2 por redondeo). Con esto la clave del grupo
+// es un número chico y acotado.
+const LIGHT_SPAN = Math.ceil((MAX_DISTANCE * 2) / LIGHT_GRID) + 2;   // 24
+const LIGHT_CELLS = LIGHT_SPAN * LIGHT_SPAN;
+
+// Tabla clave -> número de grupo + 1 (0 = todavía no existe).
+// clave = id * LIGHT_CELLS + gy * LIGHT_SPAN + gx   (solo números)
+const groupOfKey = new Int32Array(256 * LIGHT_CELLS);
+
+// Datos de los grupos (arrays tipados que crecen si hace falta)
+let groupCapacity = 256;
+let groupKey = new Int32Array(groupCapacity);
+let groupId = new Uint8Array(groupCapacity);
+let groupSumX = new Float64Array(groupCapacity);
+let groupSumY = new Float64Array(groupCapacity);
+let groupCount = new Int32Array(groupCapacity);
+let groupDist = new Float64Array(groupCapacity);
+let groupUsed = new Uint8Array(groupCapacity);
+
+function growGroups() {
+    const n = groupCapacity * 2;
+    const grow = (old, Type) => { const a = new Type(n); a.set(old); return a; };
+    groupKey = grow(groupKey, Int32Array);
+    groupId = grow(groupId, Uint8Array);
+    groupSumX = grow(groupSumX, Float64Array);
+    groupSumY = grow(groupSumY, Float64Array);
+    groupCount = grow(groupCount, Int32Array);
+    groupDist = new Float64Array(n);
+    groupUsed = new Uint8Array(n);
+    groupCapacity = n;
+}
+
+// id -> 1 si emite luz (precalculado, para no leer element.light cada vez)
+const EMITS_LIGHT = new Uint8Array(256);
+for (const element of ELEMENTS) {
+    if (element.light) EMITS_LIGHT[element.id] = 1;
+}
+
+// Las 18 luces que se devuelven: objetos fijos, reutilizados
+const LIGHT_POOL = [];
+for (let k = 0; k < MAX_LIGHTS; k++) {
+    LIGHT_POOL.push({ x: 0, y: 0, color: 0, intensity: 0, radius: 0 });
+}
+const lightsOut = [];   // mismo array todos los frames
+
+export function getFluidLights(playerX, playerY) {
     const F = Box2D.HEAPF32;
     const U = Box2D.HEAPU8;
 
+    // Esquina (en casillas) del área alrededor del jugador
+    const gx0 = Math.floor((playerX - MAX_DISTANCE) / LIGHT_GRID);
+    const gy0 = Math.floor((playerY - MAX_DISTANCE) / LIGHT_GRID);
+
+    let groups = 0;
+
+    // 1. Agrupar las partículas que brillan
     for (let s = 0; s < 2; s++) {
         const v = view(s);
+        const pos = v.pos;
+        const col = v.col;
 
         for (let i = 0; i < v.count; i++) {
-            const element = byId[U[v.col + i * 4]];
-            if (!element?.light) continue;
+            const id = U[col + i * 4];
+            if (EMITS_LIGHT[id] === 0) continue;
 
-            const x = F[v.pos + i * 2] * METER;
-            const y = F[v.pos + i * 2 + 1] * METER;
+            const x = F[pos + i * 2] * METER;
+            const y = F[pos + i * 2 + 1] * METER;
 
-            if (
-                Math.abs(x - playerX) > MAX_DISTANCE ||
-                Math.abs(y - playerY) > MAX_DISTANCE
-            ) {
+            const dx = x - playerX;
+            const dy = y - playerY;
+            if (dx > MAX_DISTANCE || dx < -MAX_DISTANCE ||
+                dy > MAX_DISTANCE || dy < -MAX_DISTANCE) {
                 continue;
             }
 
-            const key = `${element.id},${Math.floor(x / GRID_SIZE)},${Math.floor(y / GRID_SIZE)}`;
+            // Casilla del mundo, relativa al área del jugador (0..23)
+            const gx = Math.floor(x / LIGHT_GRID) - gx0;
+            const gy = Math.floor(y / LIGHT_GRID) - gy0;
+            const key = id * LIGHT_CELLS + gy * LIGHT_SPAN + gx;
 
-            let group = groups.get(key);
-            if (!group) {
-                group = { element, sumX: 0, sumY: 0, count: 0 };
-                groups.set(key, group);
+            let g = groupOfKey[key] - 1;
+
+            if (g < 0) {
+                if (groups === groupCapacity) growGroups();
+                g = groups++;
+                groupOfKey[key] = g + 1;
+                groupKey[g] = key;
+                groupId[g] = id;
+                groupSumX[g] = 0;
+                groupSumY[g] = 0;
+                groupCount[g] = 0;
             }
 
-            group.sumX += x;
-            group.sumY += y;
-            group.count++;
+            groupSumX[g] += x;
+            groupSumY[g] += y;
+            groupCount[g]++;
         }
     }
 
-    const lights = [];
-
-    for (const group of groups.values()) {
-        const x = group.sumX / group.count;
-        const y = group.sumY / group.count;
-
-        lights.push({
-            x,
-            y,
-            color: group.element.light.color,
-            intensity: group.element.light.intensity,
-            radius: Math.min(200, 95 + Math.sqrt(group.count) * 7),
-            distance: Math.hypot(x - playerX, y - playerY)
-        });
+    // 2. Centro de cada grupo y su distancia al jugador.
+    //    De paso se limpia la tabla de claves para el próximo frame
+    //    (solo las casillas usadas, no la tabla entera).
+    for (let g = 0; g < groups; g++) {
+        groupOfKey[groupKey[g]] = 0;
+        groupSumX[g] /= groupCount[g];
+        groupSumY[g] /= groupCount[g];
+        const dx = groupSumX[g] - playerX;
+        const dy = groupSumY[g] - playerY;
+        groupDist[g] = dx * dx + dy * dy;   // al cuadrado: no hace falta la raíz
+        groupUsed[g] = 0;
     }
 
-    lights.sort((a, b) => a.distance - b.distance);
+    // 3. Elegir las 18 más cercanas (sin sort ni funciones nuevas):
+    //    se busca la más cercana no usada, 18 veces como máximo.
+    const total = groups < MAX_LIGHTS ? groups : MAX_LIGHTS;
+    lightsOut.length = total;
 
-    return lights.slice(0, MAX_LIGHTS);
+    for (let k = 0; k < total; k++) {
+        let best = -1;
+        let bestDist = Infinity;
+
+        for (let g = 0; g < groups; g++) {
+            if (groupUsed[g] === 0 && groupDist[g] < bestDist) {
+                bestDist = groupDist[g];
+                best = g;
+            }
+        }
+
+        groupUsed[best] = 1;
+
+        const element = byId[groupId[best]];
+        const light = LIGHT_POOL[k];
+        light.x = groupSumX[best];
+        light.y = groupSumY[best];
+        light.color = element.light.color;
+        light.intensity = element.light.intensity;
+        light.radius = Math.min(200, 95 + Math.sqrt(groupCount[best]) * 7);
+        lightsOut[k] = light;
+    }
+
+    // Se devuelve SIEMPRE el mismo array (lighting.js solo lo lee)
+    return lightsOut;
 }
 
 export function getParticleCount() {
