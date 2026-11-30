@@ -27,7 +27,10 @@
 //     src/game/sprites.js           carga de sprites (src/assets)
 //     src/audio/sound.js            sonidos sintetizados (WebAudio)
 //     src/core/camera.js            cámara
-//     src/lighting/lighting.js      oscuridad y luces
+//     src/render/pipeline.js        render en GPU: luces/RTX, FSR, FG
+//     src/core/settings.js          configuración y presets por GPU
+//     src/ui/pauseMenu.js           menú de pausa (Escape)
+//     src/game/vfx.js               animaciones pixelfx (tools/export-vfx.mjs)
 //
 // Orden de cada frame (ver app.ticker.add más abajo):
 //   1. Pasos fijos de física a 60 Hz:
@@ -43,7 +46,10 @@ import { Camera } from './core/camera.js';
 import { TerrainManager } from './terrain/terrainManager.js';
 import { Player } from './player/player.js';
 import { world } from './physics/world.js';
-import { Lighting } from './lighting/lighting.js';
+import { RenderPipeline } from './render/pipeline.js';
+import { settings, detectGpu, initSettings, onSettingsChange, updateSettings } from './core/settings.js';
+import { PauseMenu } from './ui/pauseMenu.js';
+import { vfx, loadVfx } from './game/vfx.js';
 
 import { Benchmark } from './debug/benchmark.js';
 import { GridOverlay } from './debug/gridOverlay.js';
@@ -59,11 +65,13 @@ import {
     getFluidLights,
     getParticleCount,
     clearAllParticles,
-    setRenderBounds
+    setRenderBounds,
+    setGasBlur,
+    setMaxFluidLights
 } from './fluids/particles.js';
 import { CHUNK_PIXELS } from './terrain/config.js';
 
-import { setupMetaballs } from './fluids/metaballs.js';
+import { setupMetaballs, setFilterResolution } from './fluids/metaballs.js';
 import { PoolGenerator } from './fluids/poolGenerator.js';
 import { Simulation } from './simulation/simulation.js';
 import { ToolPanel } from './ui/toolPanel.js';
@@ -92,24 +100,33 @@ await app.init({
   background: '#080d17',
   antialias: false,
   preference: 'webgl',
-  resolution: Math.min(window.devicePixelRatio || 1, 2),
+  // En notebooks con dos placas pide la dedicada; en una integrada no cambia nada
+  powerPreference: 'high-performance',
+  resolution: 1,
   autoDensity: true
 });
 
 document.querySelector('#game').appendChild(app.canvas);
 
-// Sprites del personaje, enemigos y arma (src/assets/sprites)
-await loadSprites();
-const lighting = new Lighting( document.querySelector('#game') );
+// Configuración: la primera vez elige el preset según la GPU
+// (integrada -> Bajo). Después se recuerda lo que eligió el jugador.
+const gpu = detectGpu(app.renderer.gl);
+initSettings(gpu);
+console.info(`GPU: ${gpu.name} (${gpu.tier}) · preset ${settings.preset}`);
+
+// Sprites del personaje, enemigos y arma (src/assets/sprites) y
+// animaciones de efectos (src/assets/vfx, hechas con pixelfx)
+await Promise.all([loadSprites(), loadVfx()]);
 document.querySelector('#seed-label').textContent = seed;
 
 // CAPAS DEL JUEGO
 // worldLayer contiene todo lo que está "en el mundo". La cámara mueve
 // este contenedor (no cada objeto) para desplazar la vista.
 // Orden de dibujo: terreno -> partículas -> jugador -> pincel.
+// NO está en app.stage: el pipeline de render (render/pipeline.js) lo
+// dibuja a resolución interna y después compone la pantalla.
 
 const worldLayer = new Container();
-app.stage.addChild(worldLayer);
 
 // TERRENO
 
@@ -152,6 +169,12 @@ worldLayer.addChild(player.graphic);
 const weaponLayer = new Container();
 worldLayer.addChild(weaponLayer);
 
+// Animaciones de efectos (explosiones, chispas, curación...)
+worldLayer.addChild(vfx.layer);
+
+// Pipeline de render: escena, luces (RTX), escalado (FSR) y FG
+const pipeline = new RenderPipeline(app, { worldLayer, occluders: terrain.container });
+
 // Mira del arma
 const brushCursor = new Graphics();
 worldLayer.addChild(brushCursor);
@@ -165,6 +188,7 @@ simulation.onExplosion = (x, y, power) => {
   enemies.explosion(x, y, power * 0.6);
   sound.play('explosion', { x, y, pitch: 1.2 });
   weapon.shake = Math.min(1, weapon.shake + 0.3 * power);
+  weapon.explosionFx(x, y, power * 0.8);
 };
 
 // CÁMARA
@@ -205,12 +229,75 @@ const hud = {
 hud.enemies.parentElement.lastChild.textContent = `/${MAX_ENEMIES}`;
 
 function toggleSound() {
-  const muted = sound.toggleMute();
-  hud.sound.textContent = muted ? '♪ OFF' : '♪ ON';
-  hud.sound.classList.toggle('off', muted);
+  updateSettings({ muted: !settings.muted });
 }
 
 hud.sound.addEventListener('click', toggleSound);
+
+// -------------------------------------
+// APLICAR LA CONFIGURACIÓN (al iniciar y cada vez que cambia)
+// -------------------------------------
+
+const fpsEl = document.querySelector('#fps');
+const FILTER_SCALE = { bajo: 0.5, medio: 0.75, alto: 1 };
+let lastRenderKey = '';
+
+function applySettings() {
+  // Tamaños de render: solo si cambió algo que los afecta
+  const renderKey = `${settings.renderScale}|${settings.dprCap}|${settings.lightRes}|${settings.upscaler}`;
+  if (renderKey !== lastRenderKey) {
+    lastRenderKey = renderKey;
+    pipeline.resize();
+  } else {
+    pipeline.applySettings();
+  }
+
+  // Filtros de líquidos y gases a la resolución elegida
+  setFilterResolution(Math.max(0.3, pipeline.sceneResolution * (FILTER_SCALE[settings.liquidQuality] ?? 1)));
+  setGasBlur(settings.gasBlur);
+  setMaxFluidLights(settings.maxLights);
+
+  app.ticker.maxFPS = settings.fpsCap;
+
+  sound.setMuted(settings.muted);
+  sound.setVolumes({ master: settings.masterVolume, sfx: settings.sfxVolume, ambient: settings.ambientVolume });
+  hud.sound.textContent = settings.muted ? '♪ OFF' : '♪ ON';
+  hud.sound.classList.toggle('off', settings.muted);
+
+  vfx.enabled = settings.vfx;
+  vfx.hitStopEnabled = settings.hitStop;
+  if (!settings.vfx) vfx.reset();
+
+  fpsEl.hidden = !settings.showFps;
+  fpsEl.previousElementSibling.hidden = !settings.showFps;
+}
+
+applySettings();
+onSettingsChange(applySettings);
+window.addEventListener('resize', () => setFilterResolution(Math.max(0.3, pipeline.sceneResolution * (FILTER_SCALE[settings.liquidQuality] ?? 1))));
+
+// -------------------------------------
+// PAUSA (Escape)
+// -------------------------------------
+
+let paused = false;
+
+const pauseMenu = new PauseMenu({
+  onOpen() {
+    paused = true;
+    digging = false;
+    usingTool = false;
+    player.keys.clear();
+    sound.pause();
+  },
+  onClose() {
+    paused = false;
+    sound.resume();
+  },
+  onRestart() {
+    pendingReset = true;
+  }
+});
 
 function updateHud() {
   const hp = Math.max(0, player.hp);
@@ -222,7 +309,26 @@ function updateHud() {
   hud.text.textContent = Math.ceil(hp);
   hud.kills.textContent = enemies.kills;
   hud.enemies.textContent = enemies.alive;
-  hud.vignette.style.opacity = Math.min(1, player.hurtTimer * 1.2 + (hp < 30 && !player.dead ? 0.25 : 0));
+  hud.vignette.style.opacity = settings.damageVignette
+    ? Math.min(1, player.hurtTimer * 1.2 + (hp < 30 && !player.dead ? 0.25 : 0))
+    : 0;
+}
+
+// Contador de FPS (promedio cada medio segundo)
+let fpsFrames = 0;
+let fpsTime = 0;
+
+function updateFps(dtMS) {
+  fpsFrames++;
+  fpsTime += dtMS;
+  if (fpsTime < 500) return;
+  const fps = Math.round((fpsFrames * 1000) / fpsTime);
+  fpsFrames = 0;
+  fpsTime = 0;
+  if (!settings.showFps) return;
+  fpsEl.textContent = settings.frameGen ? `${fps} FPS (FG)` : `${fps} FPS`;
+  fpsEl.classList.toggle('mid', fps < 50 && fps >= 30);
+  fpsEl.classList.toggle('low', fps < 30);
 }
 
 // Vista de depuración: grilla de celdas (G) y bordes de chunks (C)
@@ -372,8 +478,8 @@ function updateScene(dt) {
   // Desplazamiento visual del mundo (+ temblor por explosiones)
   camera.apply(worldLayer, width, height);
 
-  if (weapon.shake > 0) {
-    const s = weapon.shake * weapon.shake * 7;
+  if (weapon.shake > 0 && settings.screenShake > 0) {
+    const s = weapon.shake * weapon.shake * 7 * settings.screenShake;
     worldLayer.x += Math.round((Math.random() - 0.5) * s);
     worldLayer.y += Math.round((Math.random() - 0.5) * s);
   }
@@ -428,6 +534,7 @@ function resetWorld() {
   enemies.reset();
   weapon.reset();
   medkits.reset();
+  vfx.reset();
 
   player.respawn(0, 0);
   camera.x = player.x;
@@ -436,13 +543,26 @@ function resetWorld() {
 
   hud.death.classList.remove('visible');
   sound.play('respawn');
+  warpIn();
 }
+
+// Teletransporte del astronauta (al empezar y al reaparecer)
+function warpIn() {
+  vfx.spawn('warp', player.x, player.y + player.height / 2, {
+    scale: 0.85,
+    // El haz acompaña al astronauta si cae o se mueve mientras aparece
+    follow: (fx) => fx.sprite.position.set(Math.round(player.x), Math.round(player.y + player.height / 2))
+  });
+}
+
+warpIn();
 
 // Acceso desde la consola del navegador para depurar.
 // game.step(n) avanza n frames a mano (útil si la pestaña está oculta).
 let fakeTime = 0;
 window.game = {
   app, simulation, terrain, player, toolPanel, enemies, weapon, sound, medkits, benchmark,
+  pipeline, settings, vfx, updateSettings,
   resetWorld,
   step(n = 1, ms = 1000 / 60) {
     if (!fakeTime) fakeTime = app.ticker.lastTime || performance.now();
@@ -475,6 +595,9 @@ let accumulator = 0;
 let stepCount = 0;
 const allLights = [];
 
+// Luz suave alrededor del personaje
+const playerLight = { x: 0, y: 0, radius: 110, color: 0xffe4ab, intensity: 0.9 };
+
 let physicsStepsTotal = 0;
 let physicsFrames = 0;
 let physicsMaxSteps = 0;
@@ -489,10 +612,24 @@ app.ticker.add((ticker) => {
 
     // Tiempo del frame
     const dt = Math.min(ticker.deltaMS / 1000, 0.05);
+    updateFps(ticker.deltaMS);
 
     // Reinicio pendiente (al principio del frame: así LiquidFun borra
     // las partículas viejas en el próximo Step antes de crear piletas)
     if (pendingReset) resetWorld();
+
+    // Pausa (menú de Escape): la pantalla sigue mostrando el último frame
+    if (paused) return;
+
+    // Hit-stop: todo queda quieto unos milisegundos al golpear fuerte
+    if (vfx.freeze > 0) {
+        vfx.freeze -= dt;
+        return;
+    }
+
+    // Frame generation: en los frames generados no se dibuja la escena
+    // (ni partículas ni luces); el pipeline re-proyecta el anterior
+    const generated = pipeline.beginFrame();
 
     accumulator += dt;
 
@@ -647,6 +784,7 @@ app.ticker.add((ticker) => {
     });
 
     medkits.update(dt);
+    vfx.update(dt);
 
     // Sonido de las reacciones (vapor, lava que se enfría)
     if (simulation.events.sizzle > 0) {
@@ -658,42 +796,43 @@ app.ticker.add((ticker) => {
     updateDeath(dt);
     updateHud();
 
-    // Actualizar texturas modificadas
-    benchmark.measure('Texturas del terreno', () => {
-        terrain.flushTextures();
-    });
+    if (!generated) {
+        // Actualizar texturas modificadas
+        benchmark.measure('Texturas del terreno', () => {
+            terrain.flushTextures();
+        });
 
-    // Dibujar partículas
-    benchmark.measure('Graficos de fluidos', () => {
-        renderParticles();
-    });
+        // Dibujar partículas
+        benchmark.measure('Graficos de fluidos', () => {
+            renderParticles();
+        });
 
-    // Dibujar indicador del pincel
-    drawBrush();
+        // Dibujar indicador del pincel
+        drawBrush();
+    }
 
     // -------------------------------------
-    // ILUMINACIÓN
+    // ILUMINACIÓN Y RENDER (pipeline de GPU)
     // -------------------------------------
 
     benchmark.measure('Iluminacion', () => {
+        if (!generated) {
+            // Luz del personaje + líquidos + enemigos + botiquines +
+            // arma + efectos (array reutilizado, objetos fijos)
+            allLights.length = 0;
+            allLights.push(playerLight);
+            playerLight.x = player.x;
+            playerLight.y = player.y;
 
-        const fluidLights = getFluidLights(
-            player.x,
-            player.y
-        );
+            const fluidLights = getFluidLights(player.x, player.y);
+            for (let k = 0; k < fluidLights.length; k++) allLights.push(fluidLights[k]);
+            for (let k = 0; k < enemies.lights.length; k++) allLights.push(enemies.lights[k]);
+            for (let k = 0; k < medkits.lights.length; k++) allLights.push(medkits.lights[k]);
+            weapon.collectLights(allLights);
+            vfx.collectLights(allLights);
+        }
 
-        // Luces de líquidos + enemigos + granadas (array reutilizado)
-        allLights.length = 0;
-        for (let k = 0; k < fluidLights.length; k++) allLights.push(fluidLights[k]);
-        for (let k = 0; k < enemies.lights.length; k++) allLights.push(enemies.lights[k]);
-        for (let k = 0; k < medkits.lights.length; k++) allLights.push(medkits.lights[k]);
-        weapon.collectLights(allLights);
-
-        lighting.update(
-            worldLayer,
-            allLights,
-            player
-        );
+        pipeline.render(allLights);
     });
 
     // Grilla de celdas y chunks (si están activadas)

@@ -19,6 +19,7 @@ import { spawnParticle } from '../fluids/particles.js';
 import { CELL_SIZE } from '../terrain/config.js';
 import { byId } from '../elements/elements.js';
 import { sound } from '../audio/sound.js';
+import { vfx } from './vfx.js';
 
 const BEAM_RANGE = 230;
 
@@ -269,9 +270,25 @@ export class Weapon {
             sound.play('impact_solid', { x: cx, y: cy, volume: 0.3, pitch: 1.6 });
         }
 
-        // Destello del impacto
-        this.debris.push({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.09, max: 0.09, size: 7, color: 0xffd27a });
+        // Destello del impacto: chispas (pixelfx) que rebotan hacia el
+        // tirador; sin animaciones, el destello dibujado de siempre
+        const sparks = vfx.spawn('spark', x, y, {
+            rotation: Math.atan2(-dirY, -dirX) + (Math.random() - 0.5) * 0.6,
+            scale: 0.7 + Math.random() * 0.2,
+            light: false
+        });
+        if (!sparks) {
+            this.debris.push({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.09, max: 0.09, size: 7, color: 0xffd27a });
+        }
         this.lastImpact = { x, y, time: 0.08 };
+    }
+
+    // Explosión dibujada (granadas e hidrógeno): fuego, humo, escombros
+    explosionFx(x, y, power) {
+        const scale = Math.max(0.45, Math.min(1.3, 0.42 * power + 0.18));
+        // El ancla del efecto es el suelo: se baja para centrar la bola de fuego
+        vfx.spawn('explosion', x, y + 34 * scale, { scale });
+        vfx.hitStop(0.035 + 0.03 * Math.min(2, power));
     }
 
     updateDebris(dt) {
@@ -392,6 +409,7 @@ export class Weapon {
         });
 
         p.drawMuzzle(this.color, 1);
+        this.muzzleFx(0.55);
         sound.play('shoot_solid', { pitch: 0.85 + Math.random() * 0.3 });
     }
 
@@ -412,7 +430,22 @@ export class Weapon {
         });
 
         p.drawMuzzle(0xffc23d, 1.3);
+        this.muzzleFx(0.7);
         sound.play('shoot_grenade');
+    }
+
+    // Fogonazo animado en la boca del arma (sigue al arma mientras dura)
+    muzzleFx(scale) {
+        const p = this.player;
+        vfx.spawn('muzzle', p.muzzleX, p.muzzleY, {
+            rotation: p.aimAngle,
+            scale,
+            follow: (fx) => {
+                if (fx.t > 0.12) return; // después el humo queda en el aire
+                fx.sprite.position.set(Math.round(p.muzzleX), Math.round(p.muzzleY));
+                fx.sprite.rotation = p.aimAngle;
+            }
+        });
     }
 
     updateProjectiles(dt, radius) {
@@ -451,6 +484,11 @@ export class Weapon {
                     } else if (pr.type === 'bolt') {
                         // El bloque se forma en el último lugar libre
                         this.sim.paintBrush(pr.element.key, pr.x, pr.y, pr.size);
+                        vfx.spawn('impact', pr.x, pr.y, {
+                            rotation: Math.atan2(pr.vy, pr.vx),
+                            scale: 0.6,
+                            tint: pr.color | 0x404040
+                        });
                         sound.play('impact_solid', { x: pr.x, y: pr.y, pitch: 0.9 + Math.random() * 0.2 });
                     } else {
                         this.detonate(pr.x, pr.y, pr.power);
@@ -502,6 +540,7 @@ export class Weapon {
         this.enemies.explosion(x, y, power);
         sound.play('explosion', { x, y, pitch: 1.15 - Math.min(0.4, power * 0.15) });
         this.shake = Math.min(1, this.shake + 0.5 * power);
+        this.explosionFx(x, y, power);
     }
 
     // -----------------------------------------------------------------

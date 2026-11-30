@@ -34,7 +34,7 @@
 //   a     = progreso del cambio de fase (calor latente acumulado)
 // =====================================================================
 
-import { Container, Graphics } from 'pixi.js';
+import { Container, ParticleContainer, Particle, Texture, Rectangle } from 'pixi.js';
 import { createSoftBlur } from './metaballs.js';
 import { Box2D, METER, world } from '../physics/world.js';
 import { ELEMENTS, byId, byKey, incandescentColor } from '../elements/elements.js';
@@ -327,11 +327,34 @@ export function updateStreaming(terrain, zone = null) {
 // -------------------------------------
 
 // LiquidFun no dibuja nada: solo calcula posiciones. Cada frame se
-// leen las posiciones y se dibuja un círculo por partícula en un
-// Graphics de PixiJS (uno por elemento, para darle a cada uno su
-// filtro: metaballs a los líquidos, desenfoque a los gases).
+// leen las posiciones y se ubica un sprite por partícula en un
+// ParticleContainer de PixiJS (uno por elemento, para darle a cada uno
+// su filtro: metaballs a los líquidos, desenfoque a los gases).
+//
+// OPTIMIZACIÓN (gráficos integrados): antes era un Graphics con un
+// circle() por partícula. Pixi tenía que convertir CADA círculo en
+// triángulos en cada frame (miles de círculos = varios ms de CPU) y
+// subir toda esa geometría. Un ParticleContainer reutiliza los mismos
+// sprites y solo sube posición y color: es un único lote para la GPU.
 export const particleContainer = new Container();
 export const liquidGraphics = [];
+
+// Texturas: un círculo de 16 px (radio 8 = una partícula) y un cuadrado
+function circleTexture(radius) {
+    const size = radius * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(radius, radius, radius, 0, Math.PI * 2);
+    ctx.fill();
+    return Texture.from(canvas);
+}
+
+const CIRCLE_TEX = circleTexture(8);
+const SQUARE_TEX = Texture.WHITE;
 
 // -------------------------------------
 // TABLAS PRECALCULADAS (se arman UNA vez al cargar el archivo)
@@ -351,16 +374,59 @@ const KIND = new Uint8Array(256);         // id -> tipo de dibujo
 const DRAW_COLOR = new Uint32Array(256);  // id -> color de render
 const DRAW_ALPHA = new Float32Array(256); // id -> transparencia (gases)
 const INCANDESCENT = new Uint8Array(256); // id -> 1 si el color depende de la temperatura
-const graphicsById = [];                  // id -> Graphics de PixiJS
-const graphicsList = [];                  // los mismos Graphics, sin huecos (para limpiarlos)
+const layerById = [];                     // id -> capa (ParticleContainer + sprites)
+const layerList = [];                     // las mismas capas, sin huecos
 
-const GAS_RADIUS = RADIUS_PX * 1.15;
+const GAS_SCALE = 1.15;      // los gases se ven un poco más grandes
 const POWDER_SIZE = 7;
-const POWDER_HALF = POWDER_SIZE / 2;
 
-// Objeto "scratch" para el relleno de los gases: se reutiliza en vez de
-// crear { color, alpha } por cada partícula en cada frame.
-const GAS_FILL = { color: 0, alpha: 0.5 };
+// Una capa por elemento: el contenedor y su reserva de sprites. Los
+// sprites NO se crean ni se destruyen cada frame: el sprite k de la
+// reserva siempre ocupa el lugar k del contenedor.
+function createLayer(kind, alpha) {
+    const powder = kind === KIND_POWDER;
+    const container = new ParticleContainer({
+        texture: powder ? SQUARE_TEX : CIRCLE_TEX,
+        dynamicProperties: { position: true, color: true, vertex: false, rotation: false, uvs: false }
+    });
+    // ParticleContainer no calcula su tamaño. Los filtros (metaballs,
+    // desenfoque) necesitan saber qué zona procesar: se usa filterArea,
+    // en coordenadas del mundo, con la caja que ocupan las partículas.
+    //
+    // OJO: NO usar boundsArea. En PixiJS 8 los filtros calculan su zona
+    // con getFastGlobalBounds(), que aplica la posición de la cámara
+    // (worldLayer) DOS veces cuando hay boundsArea: la zona del filtro
+    // quedaba corrida y el líquido se cortaba en línea recta o
+    // desaparecía según dónde estuviera la cámara.
+    const area = new Rectangle(0, 0, 0, 0);
+    container.filterArea = area;
+    return {
+        container,
+        area,
+        x0: 0, y0: 0, x1: 0, y1: 0,
+        pool: [],
+        used: 0,
+        texture: powder ? SQUARE_TEX : CIRCLE_TEX,
+        scale: powder ? POWDER_SIZE : kind === KIND_GAS ? GAS_SCALE : 1,
+        alpha
+    };
+}
+
+function layerSprite(layer, k) {
+    let p = layer.pool[k];
+    if (!p) {
+        p = new Particle({
+            texture: layer.texture,
+            anchorX: 0.5,
+            anchorY: 0.5,
+            scaleX: layer.scale,
+            scaleY: layer.scale,
+            alpha: layer.alpha
+        });
+        layer.pool[k] = p;
+    }
+    return p;
+}
 
 // Orden de dibujo: líquidos abajo, después polvos y gases arriba.
 // (Este bloque corre una sola vez, al importar el archivo.)
@@ -377,20 +443,29 @@ for (const kind of DRAW_ORDER) {
         DRAW_ALPHA[id] = element.alpha ?? 0.5;
         INCANDESCENT[id] = element.incandescent ? 1 : 0;
 
-        const graphics = new Graphics();
-        graphicsById[id] = graphics;
-        graphicsList.push(graphics);
+        const layer = createLayer(kind, kind === KIND_GAS ? DRAW_ALPHA[id] : 1);
+        layerById[id] = layer;
+        layerList.push(layer);
+        const view = layer.container;
 
         if (kind === KIND_LIQUID) {
-            liquidGraphics.push(graphics);
+            liquidGraphics.push(view);
         } else if (kind === KIND_GAS) {
             // Desenfoque propio (ver metaballs.js: el BlurFilter de Pixi
             // dejaba restos de frames anteriores)
-            graphics.filters = createSoftBlur(2.2);
-            if (element.blend === 'add') graphics.blendMode = 'add';
+            layer.blur = createSoftBlur(2.2);
+            view.filters = layer.blur;
+            if (element.blend === 'add') view.blendMode = 'add';
         }
 
-        particleContainer.addChild(graphics);
+        particleContainer.addChild(view);
+    }
+}
+
+// Desenfoque de los gases: se puede apagar (menú -> Gráficos)
+export function setGasBlur(on) {
+    for (const layer of layerList) {
+        if (layer.blur) layer.container.filters = on ? layer.blur : null;
     }
 }
 
@@ -408,11 +483,20 @@ export function setRenderBounds(x0, y0, x1, y1) {
     viewY1 = y1;
 }
 
+// Margen alrededor de las partículas para la zona del filtro: el radio
+// de la partícula (los filtros suman su propio padding para el blur)
+const AREA_MARGIN = 12;
+
 // Se ejecuta CADA FRAME, una vez por partícula: acá adentro solo hay
 // números, lecturas de arrays y variables ya creadas.
 export function renderParticles() {
-    for (let g = 0; g < graphicsList.length; g++) {
-        graphicsList[g].clear();
+    for (let g = 0; g < layerList.length; g++) {
+        const layer = layerList[g];
+        layer.used = 0;
+        layer.x0 = Infinity;
+        layer.y0 = Infinity;
+        layer.x1 = -Infinity;
+        layer.y1 = -Infinity;
     }
 
     const F = Box2D.HEAPF32;
@@ -434,21 +518,46 @@ export function renderParticles() {
             const y = F[pos + i * 2 + 1] * METER;
             if (y < viewY0 || y > viewY1) continue;
 
-            const graphics = graphicsById[id];
+            const layer = layerById[id];
+            const sprite = layerSprite(layer, layer.used++);
 
-            const color = INCANDESCENT[id] === 1
+            sprite.x = x;
+            sprite.y = y;
+
+            // Caja que ocupan las partículas de este elemento
+            if (x < layer.x0) layer.x0 = x;
+            if (x > layer.x1) layer.x1 = x;
+            if (y < layer.y0) layer.y0 = y;
+            if (y > layer.y1) layer.y1 = y;
+            sprite.tint = INCANDESCENT[id] === 1
                 ? incandescentColor(decodeTemp(U[base + 1], U[base + 2]))
                 : DRAW_COLOR[id];
+        }
+    }
 
-            if (kind === KIND_POWDER) {
-                graphics.rect(x - POWDER_HALF, y - POWDER_HALF, POWDER_SIZE, POWDER_SIZE).fill(color);
-            } else if (kind === KIND_GAS) {
-                GAS_FILL.color = color;
-                GAS_FILL.alpha = DRAW_ALPHA[id];
-                graphics.circle(x, y, GAS_RADIUS).fill(GAS_FILL);
-            } else {
-                graphics.circle(x, y, RADIUS_PX).fill(color);
-            }
+    // El sprite k siempre está en el lugar k: solo cambia cuántos hay
+    for (let g = 0; g < layerList.length; g++) {
+        const layer = layerList[g];
+        const children = layer.container.particleChildren;
+        const n = layer.used;
+
+        if (children.length !== n) {
+            for (let k = children.length; k < n; k++) children[k] = layer.pool[k];
+            children.length = n;
+            layer.container.update();
+        }
+
+        // Sin partículas: no gastar los filtros de esta capa
+        layer.container.visible = n > 0;
+
+        // Zona del filtro: solo donde hay partículas (mucho menos trabajo
+        // que filtrar toda la pantalla por cada líquido)
+        if (n > 0) {
+            const a = layer.area;
+            a.x = layer.x0 - AREA_MARGIN;
+            a.y = layer.y0 - AREA_MARGIN;
+            a.width = layer.x1 - layer.x0 + AREA_MARGIN * 2;
+            a.height = layer.y1 - layer.y0 + AREA_MARGIN * 2;
         }
     }
 }
@@ -471,7 +580,12 @@ export function renderParticles() {
 //   - las luces son 18 objetos fijos que solo cambian sus valores.
 
 const LIGHT_GRID = 100;      // tamaño de cada grupo (px)
-const MAX_LIGHTS = 18;
+const MAX_LIGHTS = 32;       // tope absoluto (objetos reservados)
+let maxFluidLights = 18;     // tope actual (menú -> Gráficos -> luces)
+
+export function setMaxFluidLights(n) {
+    maxFluidLights = Math.max(0, Math.min(MAX_LIGHTS, n | 0));
+}
 const MAX_DISTANCE = 1100;   // solo luces cerca del jugador
 
 // Cuántas casillas de grupo entran en el área alrededor del jugador
@@ -589,7 +703,7 @@ export function getFluidLights(playerX, playerY) {
 
     // 3. Elegir las 18 más cercanas (sin sort ni funciones nuevas):
     //    se busca la más cercana no usada, 18 veces como máximo.
-    const total = groups < MAX_LIGHTS ? groups : MAX_LIGHTS;
+    const total = groups < maxFluidLights ? groups : maxFluidLights;
     lightsOut.length = total;
 
     for (let k = 0; k < total; k++) {

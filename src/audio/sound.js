@@ -24,6 +24,10 @@ class SoundSystem {
         this.master = null;
         this.muted = false;
         this.volume = 0.7;
+        this.sfxVolume = 1;
+        this.ambientVolume = 1;
+        this.sfx = null;
+        this.ambientBus = null;
         this.listenerX = 0;
         this.listenerY = 0;
         this.lastPlayed = new Map();
@@ -53,11 +57,31 @@ class SoundSystem {
             this.master.gain.value = this.muted ? 0 : this.volume;
             this.master.connect(comp);
 
+            // Buses: efectos (disparos, criaturas...) y ambiente (viento,
+            // gotas). Cada uno con su volumen (menú de pausa -> Sonido)
+            this.sfx = this.ctx.createGain();
+            this.sfx.gain.value = this.sfxVolume;
+            this.sfx.connect(this.master);
+            this.ambientBus = this.ctx.createGain();
+            this.ambientBus.gain.value = this.ambientVolume;
+            this.ambientBus.connect(this.master);
+
             this.noiseBuffer = this.makeNoise(2);
             this.startAmbient();
         }
 
-        if (this.ctx.state === 'suspended') this.ctx.resume();
+        if (this.ctx.state === 'suspended' && !this.paused) this.ctx.resume();
+    }
+
+    // Menú de pausa: todo el audio se detiene (y sigue donde estaba)
+    pause() {
+        this.paused = true;
+        if (this.ctx && this.ctx.state === 'running') this.ctx.suspend();
+    }
+
+    resume() {
+        this.paused = false;
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
     }
 
     get ready() {
@@ -69,6 +93,18 @@ class SoundSystem {
         if (this.master) {
             this.master.gain.setTargetAtTime(muted ? 0 : this.volume, this.ctx.currentTime, 0.05);
         }
+    }
+
+    // Volúmenes de 0 a 1: general, efectos y ambiente
+    setVolumes({ master, sfx, ambient }) {
+        if (master !== undefined) this.volume = master;
+        if (sfx !== undefined) this.sfxVolume = sfx;
+        if (ambient !== undefined) this.ambientVolume = ambient;
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, t, 0.05);
+        this.sfx.gain.setTargetAtTime(this.sfxVolume, t, 0.05);
+        this.ambientBus.gain.setTargetAtTime(this.ambientVolume, t, 0.05);
     }
 
     toggleMute() {
@@ -118,9 +154,9 @@ class SoundSystem {
             const p = ctx.createStereoPanner();
             p.pan.value = pan;
             g.connect(p);
-            p.connect(this.master);
+            p.connect(opts.bus ?? this.sfx);
         } else {
-            g.connect(this.master);
+            g.connect(opts.bus ?? this.sfx);
         }
 
         return g;
@@ -254,7 +290,7 @@ class SoundSystem {
         lfoGain.connect(filter.frequency);
         src.connect(filter);
         filter.connect(g);
-        g.connect(this.master);
+        g.connect(this.ambientBus);
         src.start();
         lfo.start();
 
@@ -265,7 +301,7 @@ class SoundSystem {
         const dg = ctx.createGain();
         dg.gain.value = 0.025;
         drone.connect(dg);
-        dg.connect(this.master);
+        dg.connect(this.ambientBus);
         drone.start();
 
         // Gotas que caen cada tanto, a izquierda o derecha
@@ -273,7 +309,7 @@ class SoundSystem {
             if (!this.muted && this.ready) {
                 const x = this.listenerX + (Math.random() - 0.5) * 900;
                 const y = this.listenerY + (Math.random() - 0.5) * 300;
-                this.play('drip', { x, y, volume: 0.5 + Math.random() * 0.4, pitch: 0.8 + Math.random() * 0.6 });
+                this.play('drip', { x, y, volume: 0.5 + Math.random() * 0.4, pitch: 0.8 + Math.random() * 0.6, bus: this.ambientBus });
             }
             setTimeout(drip, 1500 + Math.random() * 4500);
         };
@@ -591,7 +627,7 @@ function noiseLoop(s, type, freq, q, volume) {
     gain.gain.value = 0;
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(s.master);
+    gain.connect(s.sfx);
     src.start();
     return { gain, filter, volume };
 }
@@ -667,7 +703,7 @@ const LOOPS = {
         gain.gain.value = 0;
         osc.connect(f);
         f.connect(gain);
-        gain.connect(s.master);
+        gain.connect(s.sfx);
         osc.start();
         lfo.start();
         return { gain, volume: 0.1 };

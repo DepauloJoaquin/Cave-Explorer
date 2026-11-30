@@ -36,6 +36,21 @@ El canvas **ocupa toda la ventana** y se adapta cuando cambias el tamaño.
 - **Sonido** sintetizado con WebAudio (`src/audio/sound.js`, sin archivos). **N** lo silencia.
 - Sprites: `src/assets/sprites/` (recortados de las hojas de `src/assets/raw/` con `tools/recortar-sprites.ps1`).
 
+## Gráficos, rendimiento y menú (Escape)
+
+**Escape** pausa el juego y abre la configuración (se guarda en el navegador):
+
+- **Presets** Bajo / Medio / Alto / Ultra. La primera vez se elige solo según la placa de video: con gráficos **integrados** (Intel UHD/Iris, Radeon Vega de APU) arranca en **Bajo**.
+- **Escalado:** el mundo se dibuja a 100 / 77 / 67 / 50 / 33 % de la resolución. **FSR temporal** (estilo FSR 2/3: jitter de Halton + historial re-proyectado con la cámara + recorte por vecindario) reconstruye la resolución completa juntando frames; **FSR 1** escala y afila (CAS/RCAS); también hay "pixel perfecto". FSR 4.1 y DLSS aparecen deshabilitados: usan IA dentro del driver con SDK nativos (DX12/Vulkan) que los navegadores no exponen.
+- **Frame generation (FG):** dibuja 1 de cada 2 frames; el otro se genera re-proyectando el anterior con el movimiento de la cámara.
+- **RTX (trazado de rayos 2D):** cada luz traza rayos contra la roca (sombras suaves), oclusión ambiental y haces de luz en el aire. Calidad de rayos y resolución de luces ajustables.
+- Calidad de líquidos (resolución de los filtros metaballs), desenfoque de gases, cantidad de luces, límite de FPS, densidad de píxeles, contador de FPS.
+- **Sonido:** volumen general, efectos y ambiente. **Efectos:** animaciones, hit-stop, temblor de pantalla, viñeta de daño.
+
+Optimizaciones principales (`src/render/pipeline.js`): la iluminación pasó de un canvas 2D con gradientes por CPU a la GPU (todas las luces en un solo draw call, a baja resolución); las partículas usan `ParticleContainer` en lugar de un círculo de `Graphics` por partícula; los filtros de líquidos corren a la resolución interna y solo sobre la caja que ocupan las partículas (`filterArea`; no usar `boundsArea`: en PixiJS 8 corre la zona del filtro dos veces con la cámara y el líquido desaparece).
+
+**Animaciones** (`src/game/vfx.js`): explosiones, chispas del cortador, salpicaduras de ácido, nubes de las criaturas, curación, teletransporte, polvo al aterrizar, fogonazo y llama del propulsor. Salen de la librería [pixelfx](https://github.com/patch-gg/pixelfx) y se regeneran con `node tools/export-vfx.mjs` (recorta cada sprite sheet al tamaño que ocupa el efecto).
+
 ## Elementos, temperatura y herramientas
 
 - **Panel de herramientas** (arriba a la derecha): elegí un elemento o herramienta y disparalo con **click derecho** (rueda del mouse = caudal, `T` = ocultar panel).

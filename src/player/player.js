@@ -16,6 +16,7 @@ import { Container, Sprite, Graphics } from 'pixi.js';
 import { CELL_SIZE, MATERIAL } from '../terrain/config.js';
 import { TEX, getWeaponTexture } from '../game/sprites.js';
 import { sound } from '../audio/sound.js';
+import { vfx, getAnim } from '../game/vfx.js';
 
 // Dónde se agarra el arma (relativo al centro del colisionador)
 const HAND_X = 4;
@@ -75,7 +76,13 @@ export class Player {
   buildGraphics() {
     this.graphic = new Container();
 
-    // Llama del propulsor (detrás del cuerpo)
+    // Llama del propulsor (detrás del cuerpo): animación pixelfx con
+    // humo y chispas; si las animaciones están apagadas, un triángulo
+    this.jet = new Sprite();
+    this.jet.visible = false;
+    this.jetTime = 0;
+    this.graphic.addChild(this.jet);
+
     this.flame = new Graphics();
     this.graphic.addChild(this.flame);
 
@@ -304,6 +311,10 @@ export class Player {
 
     if (this.grounded && !wasGrounded && hitY && fallSpeed > 200) {
       sound.play('land', { volume: Math.min(1, fallSpeed / 450) });
+      // Polvo al aterrizar (más grande cuanto más rápido cae)
+      vfx.spawn('land', this.x, this.y + this.height / 2, {
+        scale: 0.4 + 0.4 * Math.min(1, (fallSpeed - 200) / 250)
+      });
     }
 
     this.hovering = hover;
@@ -332,6 +343,7 @@ export class Player {
     this.graphic.alpha = Math.max(0.35, this.graphic.alpha - dt * 0.5);
     this.flame.clear();
     this.muzzle.clear();
+    this.jet.visible = false;
   }
 
   updateGraphics(dt) {
@@ -384,7 +396,17 @@ export class Player {
 
     // Llama del propulsor
     this.flame.clear();
-    if (this.hovering) {
+    const jetAnim = vfx.enabled ? getAnim('jet') : null;
+    this.jet.visible = this.hovering && !!jetAnim;
+
+    if (this.jet.visible) {
+      this.jetTime += dt;
+      const frame = Math.floor(this.jetTime * jetAnim.fps) % jetAnim.frames;
+      this.jet.texture = jetAnim.textures[frame];
+      this.jet.anchor.set(jetAnim.anchorX, jetAnim.anchorY);
+      this.jet.position.set(-this.facing * 6, this.height / 2 - 7);
+      this.jet.scale.set(0.5 * this.facing, 0.5);
+    } else if (this.hovering) {
       const fx = -this.facing * 6;
       const fy = this.height / 2 - 6;
       const len = 6 + Math.random() * 6;

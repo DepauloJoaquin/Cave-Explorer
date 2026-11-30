@@ -1,0 +1,122 @@
+{
+  "explosion": {
+    "file": "explosion.png",
+    "source": "explosions/small-explosion",
+    "frameW": 216,
+    "frameH": 211,
+    "cols": 7,
+    "frames": 39,
+    "fps": 20,
+    "loop": false,
+    "pivotX": 104,
+    "pivotY": 167
+  },
+  "spark": {
+    "file": "spark.png",
+    "source": "impacts/hit-spark",
+    "frameW": 100,
+    "frameH": 57,
+    "cols": 3,
+    "frames": 10,
+    "fps": 24,
+    "loop": false,
+    "pivotX": 26,
+    "pivotY": 42
+  },
+  "impact": {
+    "file": "impact.png",
+    "source": "impacts/bullet-impact",
+    "frameW": 99,
+    "frameH": 47,
+    "cols": 4,
+    "frames": 19,
+    "fps": 20,
+    "loop": false,
+    "pivotX": 72,
+    "pivotY": 31
+  },
+  "acid": {
+    "file": "acid.png",
+    "source": "nature/acid-splash",
+    "frameW": 112,
+    "frameH": 61,
+    "cols": 5,
+    "frames": 38,
+    "fps": 20,
+    "loop": false,
+    "pivotX": 55,
+    "pivotY": 47
+  },
+  "poof": {
+    "file": "poof.png",
+    "source": "spawn/poof",
+    "frameW": 83,
+    "frameH": 74,
+    "cols": 5,
+    "frames": 25,
+    "fps": 20,
+    "loop": false,
+    "pivotX": 38,
+    "pivotY": 63
+  },
+  "heal": {
+    "file": "heal.png",
+    "source": "holy/heal",
+    "frameW": 42,
+    "frameH": 82,
+    "cols": 9,
+    "frames": 35,
+    "fps": 20,
+    "loop": false,
+    "pivotX": 21,
+    "pivotY": 72
+  },
+  "warp": {
+    "file": "warp.png",
+    "source": "scifi/warp-in",
+    "frameW": 186,
+    "frameH": 166,
+    "cols": 7,
+    "frames": 53,
+    "fps": 20,
+    "loop": false,
+    "pivotX": 93,
+    "pivotY": 128
+  },
+  "land": {
+    "file": "land.png",
+    "source": "impacts/heavy-landing",
+    "frameW": 137,
+    "frameH": 43,
+    "cols": 3,
+    "frames": 21,
+    "fps": 20,
+    "loop": false,
+    "pivotX": 70,
+    "pivotY": 28
+  },
+  "muzzle": {
+    "file": "muzzle.png",
+    "source": "projectiles/muzzle-pistol",
+    "frameW": 62,
+    "frameH": 33,
+    "cols": 3,
+    "frames": 13,
+    "fps": 24,
+    "loop": false,
+    "pivotX": 23,
+    "pivotY": 27
+  },
+  "jet": {
+    "file": "jet.png",
+    "source": "scifi/jetpack",
+    "frameW": 31,
+    "frameH": 85,
+    "cols": 11,
+    "frames": 40,
+    "fps": 20,
+    "loop": true,
+    "pivotX": 30,
+    "pivotY": 0
+  }
+}

@@ -128,14 +128,29 @@ function makePass({ horizontal, spacing, threshold = 0, edge = 0.05, softness = 
                 uSoftness: { value: softness, type: 'f32' }
             }
         },
-        // Misma resolución que la pantalla (en pantallas retina evita
-        // que el líquido se vea borroso al escalar)
+        // Misma resolución que la escena (setFilterResolution la ajusta
+        // según la calidad elegida en el menú)
         resolution: 'inherit'
     });
 
     // Margen para que el desenfoque no se corte en los bordes
     filter.padding = Math.ceil(spacing * 7) + 2;
+    ALL_PASSES.push({ filter, spacing });
     return filter;
+}
+
+// Todas las pasadas creadas (líquidos y gases), para cambiar su calidad
+const ALL_PASSES = [];
+
+// Resolución de los filtros relativa a los píxeles del juego (1 = un
+// texel por píxel). Bajarla a 0.5 hace 4 veces menos trabajo por pasada:
+// es lo que más se nota en gráficos integrados. La separación entre
+// muestras se escala igual, así el líquido se ve del mismo tamaño.
+export function setFilterResolution(resolution) {
+    for (const { filter, spacing } of ALL_PASSES) {
+        filter.resolution = resolution;
+        filter.resources.passUniforms.uniforms.uSpacing = spacing * resolution;
+    }
 }
 
 // Desenfoque suave en dos pasadas (para los gases)

@@ -33,6 +33,7 @@ import { CELL_SIZE } from '../terrain/config.js';
 import { TEX } from './sprites.js';
 import { findPath, lineOfSight } from './pathfinding.js';
 import { sound } from '../audio/sound.js';
+import { vfx } from './vfx.js';
 
 export const MAX_ENEMIES = 5;
 const SPAWN_INTERVAL = 4.5;
@@ -303,6 +304,7 @@ export class EnemyManager {
 
         this.smoothPath(e);
         this.enemies.push(e);
+        vfx.spawn('poof', x, y + HH, { scale: 0.75, flip: Math.random() < 0.5 });
         sound.play('enemy_spawn', { x, y, pitch: 0.85 + Math.random() * 0.3 });
         return e;
     }
@@ -339,6 +341,13 @@ export class EnemyManager {
 
         sound.play('enemy_death', { x: e.x, y: e.y, pitch: 0.85 + Math.random() * 0.3 });
         this.label(e, '✖', 0xb6ff3a);
+
+        // Revienta en una nube verde y deja un charco que burbujea.
+        // Hit-stop corto: el golpe final se siente.
+        vfx.spawn('poof', e.x, e.y + HH, { scale: 0.85, flip: e.facing < 0 });
+        vfx.spawn('acid', e.x, e.y + HH, { scale: 0.55, flip: Math.random() < 0.5 });
+        vfx.hitStop(0.05);
+        e.flash = 0.12;
 
         // Charco de baba ácida
         for (let k = 0; k < 4; k++) {
@@ -917,6 +926,7 @@ export class EnemyManager {
             if (!p.dead && Math.abs(s.x - p.x) < p.width / 2 + 4 && Math.abs(s.y - p.y) < p.height / 2 + 4) {
                 p.damage(SPIT_DAMAGE);
                 sound.play('spit_splat', { x: s.x, y: s.y });
+                vfx.spawn('acid', s.x, s.y + 6, { scale: 0.35, speed: 1.6 });
                 hit = true;
             } else {
                 const cx = Math.floor(s.x / CELL_SIZE);
@@ -925,6 +935,13 @@ export class EnemyManager {
                     // Salpica ácido de verdad sobre la roca
                     spawnParticle('acid', px, py, undefined, -s.vx / METER * 0.2, -s.vy / METER * 0.2);
                     sound.play('spit_splat', { x: s.x, y: s.y, volume: 0.7 });
+                    // Salpicadura apoyada en la superficie que tocó
+                    const floor = Math.abs(s.vy) > Math.abs(s.vx);
+                    vfx.spawn('acid', px, py, {
+                        scale: 0.4,
+                        speed: 1.4,
+                        rotation: floor ? (s.vy > 0 ? 0 : Math.PI) : (s.vx > 0 ? -Math.PI / 2 : Math.PI / 2)
+                    });
                     hit = true;
                 }
             }

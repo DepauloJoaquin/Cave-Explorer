@@ -20,6 +20,7 @@ import { CELL_SIZE, CHUNK_CELLS } from '../terrain/config.js';
 import { hash } from '../terrain/noise.js';
 import { TEX } from './sprites.js';
 import { sound } from '../audio/sound.js';
+import { vfx } from './vfx.js';
 
 const REGION = 3;              // regiones de 3x3 chunks
 const CHANCE = 0.75;           // probabilidad de que una región tenga botiquín
@@ -204,6 +205,12 @@ export class MedkitManager {
         this.effect(info.splash, kit.x, kit.y, 0.6, { anchorY: 1, scaleFrom: 0.5, scaleTo: 1.1 });
         this.effect('medkit_bubbles', p.x, p.y - 4, 0.8, { rise: 26, scaleFrom: 0.8, scaleTo: 0.9, follow: true });
         this.text(kit.x, kit.y - 26, info.label, info.color);
+
+        // Destello curativo (pixelfx) que acompaña al astronauta
+        vfx.spawn('heal', p.x, p.y + p.height / 2, {
+            scale: kit.type === 'big' ? 0.9 : 0.7,
+            follow: (fx) => fx.sprite.position.set(Math.round(p.x), Math.round(p.y + p.height / 2))
+        });
 
         sound.play(kit.type === 'big' ? 'pickup_big' : 'pickup_small', { x: kit.x, y: kit.y });
     }
