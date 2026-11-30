@@ -34,7 +34,8 @@
 //   a     = progreso del cambio de fase (calor latente acumulado)
 // =====================================================================
 
-import { Container, Graphics, BlurFilter } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
+import { createSoftBlur } from './metaballs.js';
 import { Box2D, METER, world } from '../physics/world.js';
 import { ELEMENTS, byId, byKey, incandescentColor } from '../elements/elements.js';
 import { CHUNK_PIXELS } from '../terrain/config.js';
@@ -44,7 +45,8 @@ export const PARTICLE_RADIUS = 0.08;
 export const RADIUS_PX = PARTICLE_RADIUS * METER;
 
 // Máximo de partículas por sistema [densas, gases] (rendimiento)
-const MAX_COUNT = [3500, 1800];
+// (subido de 3500 a 4500 al cargar un chunk más alrededor de la pantalla)
+const MAX_COUNT = [4500, 1800];
 
 // -------------------------------------
 // SISTEMAS
@@ -258,7 +260,16 @@ export function applyGasForces(dt) {
 
 const frozen = new Map(); // "cx,cy" -> [{ id, x, y, temp }]
 
-export function updateStreaming(terrain) {
+// zone (opcional): rectángulo de chunks { cx0, cx1, cy0, cy1 } donde las
+// partículas se SIMULAN. Fuera de él se guardan aunque el chunk esté
+// cargado: el terreno se carga con más margen (es barato) pero simular
+// partículas lejos de la pantalla es lo que cuesta (LiquidFun,
+// temperatura y dibujo crecen con la cantidad de partículas).
+function inZone(zone, cx, cy) {
+    return !zone || (cx >= zone.cx0 && cx <= zone.cx1 && cy >= zone.cy0 && cy <= zone.cy1);
+}
+
+export function updateStreaming(terrain, zone = null) {
     const U = Box2D.HEAPU8;
     const F = Box2D.HEAPF32;
 
@@ -273,9 +284,12 @@ export function updateStreaming(terrain) {
             const x = F[v.pos + i * 2] * METER;
             const y = F[v.pos + i * 2 + 1] * METER;
 
-            if (terrain.isLoadedAt(x, y)) continue;
+            const cx = Math.floor(x / CHUNK_PIXELS);
+            const cy = Math.floor(y / CHUNK_PIXELS);
 
-            const key = `${Math.floor(x / CHUNK_PIXELS)},${Math.floor(y / CHUNK_PIXELS)}`;
+            if (terrain.isLoadedAt(x, y) && inZone(zone, cx, cy)) continue;
+
+            const key = `${cx},${cy}`;
 
             if (!frozen.has(key)) frozen.set(key, []);
 
@@ -292,6 +306,13 @@ export function updateStreaming(terrain) {
 
     for (const [key, list] of frozen) {
         if (!terrain.chunks.has(key)) continue;
+
+        if (zone) {
+            const comma = key.indexOf(',');
+            const cx = +key.slice(0, comma);
+            const cy = +key.slice(comma + 1);
+            if (!inZone(zone, cx, cy)) continue;
+        }
 
         for (const p of list) {
             spawnParticle(byId[p.id], p.x, p.y, p.temp);
@@ -363,12 +384,28 @@ for (const kind of DRAW_ORDER) {
         if (kind === KIND_LIQUID) {
             liquidGraphics.push(graphics);
         } else if (kind === KIND_GAS) {
-            graphics.filters = [new BlurFilter({ strength: 7, quality: 2 })];
+            // Desenfoque propio (ver metaballs.js: el BlurFilter de Pixi
+            // dejaba restos de frames anteriores)
+            graphics.filters = createSoftBlur(2.2);
             if (element.blend === 'add') graphics.blendMode = 'add';
         }
 
         particleContainer.addChild(graphics);
     }
+}
+
+// Rectángulo visible (mundo) + margen: lo de afuera no se dibuja.
+// main.js lo actualiza cada frame con setRenderBounds().
+let viewX0 = -Infinity;
+let viewY0 = -Infinity;
+let viewX1 = Infinity;
+let viewY1 = Infinity;
+
+export function setRenderBounds(x0, y0, x1, y1) {
+    viewX0 = x0;
+    viewY0 = y0;
+    viewX1 = x1;
+    viewY1 = y1;
 }
 
 // Se ejecuta CADA FRAME, una vez por partícula: acá adentro solo hay
@@ -392,9 +429,12 @@ export function renderParticles() {
             const kind = KIND[id];
             if (kind === KIND_NONE) continue;
 
-            const graphics = graphicsById[id];
             const x = F[pos + i * 2] * METER;
+            if (x < viewX0 || x > viewX1) continue;
             const y = F[pos + i * 2 + 1] * METER;
+            if (y < viewY0 || y > viewY1) continue;
+
+            const graphics = graphicsById[id];
 
             const color = INCANDESCENT[id] === 1
                 ? incandescentColor(decodeTemp(U[base + 1], U[base + 2]))
@@ -581,4 +621,16 @@ export function getFluidLights(playerX, playerY) {
 
 export function getParticleCount() {
     return particleCount();
+}
+
+// Borrar TODAS las partículas (reinicio de la partida). LiquidFun las
+// destruye de verdad en el próximo world.Step().
+export function clearAllParticles() {
+    for (let s = 0; s < 2; s++) {
+        const v = view(s);
+        for (let i = 0; i < v.count; i++) {
+            if (Box2D.HEAPU8[v.col + i * 4] !== 0) killParticle(v, i);
+        }
+    }
+    frozen.clear();
 }

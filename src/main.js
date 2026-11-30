@@ -20,7 +20,12 @@
 //     src/simulation/simulation.js  temperatura, cambios de fase, reacciones
 //     src/tools/tools.js            herramientas del click derecho
 //     src/ui/toolPanel.js           panel de herramientas
-//     src/player/player.js          personaje y sus colisiones
+//     src/player/player.js          personaje, sprite, vida y colisiones
+//     src/game/weapon.js            arma: dispara el elemento elegido
+//     src/game/enemies.js           criaturas, ataques y reacciones
+//     src/game/pathfinding.js       A* sobre la grilla de celdas
+//     src/game/sprites.js           carga de sprites (src/assets)
+//     src/audio/sound.js            sonidos sintetizados (WebAudio)
 //     src/core/camera.js            cámara
 //     src/lighting/lighting.js      oscuridad y luces
 //
@@ -52,13 +57,22 @@ import {
     applyGasForces,
     updateStreaming,
     getFluidLights,
-    getParticleCount
+    getParticleCount,
+    clearAllParticles,
+    setRenderBounds
 } from './fluids/particles.js';
+import { CHUNK_PIXELS } from './terrain/config.js';
 
 import { setupMetaballs } from './fluids/metaballs.js';
 import { PoolGenerator } from './fluids/poolGenerator.js';
 import { Simulation } from './simulation/simulation.js';
 import { ToolPanel } from './ui/toolPanel.js';
+import { Hotbar } from './ui/hotbar.js';
+import { loadSprites } from './game/sprites.js';
+import { EnemyManager, MAX_ENEMIES } from './game/enemies.js';
+import { Weapon } from './game/weapon.js';
+import { MedkitManager } from './game/medkits.js';
+import { sound } from './audio/sound.js';
 
 // CONFIGURACIÓN DEL MUNDO
 
@@ -83,6 +97,9 @@ await app.init({
 });
 
 document.querySelector('#game').appendChild(app.canvas);
+
+// Sprites del personaje, enemigos y arma (src/assets/sprites)
+await loadSprites();
 const lighting = new Lighting( document.querySelector('#game') );
 document.querySelector('#seed-label').textContent = seed;
 
@@ -120,12 +137,35 @@ worldLayer.addChild(particleContainer);
 // Efecto de Metaballs en los líquidos
 setupMetaballs(liquidGraphics);
 
+// Botiquines (detrás de los enemigos)
+const medkitLayer = new Container();
+worldLayer.addChild(medkitLayer);
+
+// Enemigos (entre el líquido y el personaje)
+const enemyLayer = new Container();
+worldLayer.addChild(enemyLayer);
+
 // Personaje delante del líquido
 worldLayer.addChild(player.graphic);
 
-// Indicador del pincel
+// Disparos del arma (proyectiles y rayos)
+const weaponLayer = new Container();
+worldLayer.addChild(weaponLayer);
+
+// Mira del arma
 const brushCursor = new Graphics();
 worldLayer.addChild(brushCursor);
+
+const enemies = new EnemyManager({ terrain, player, layer: enemyLayer });
+const weapon = new Weapon({ player, sim: simulation, terrain, enemies, layer: weaponLayer });
+const medkits = new MedkitManager({ terrain, player, layer: medkitLayer, seed });
+
+// Explosiones de las reacciones químicas (hidrógeno, etc.)
+simulation.onExplosion = (x, y, power) => {
+  enemies.explosion(x, y, power * 0.6);
+  sound.play('explosion', { x, y, pitch: 1.2 });
+  weapon.shake = Math.min(1, weapon.shake + 0.3 * power);
+};
 
 // CÁMARA
 
@@ -136,6 +176,54 @@ const camera = new Camera(player.x, player.y);
 const coordsEl = document.querySelector('#coordinates');
 const chunksEl = document.querySelector('#chunk-count');
 const toolPanel = new ToolPanel(document.body);
+
+// El arma dispara lo que esté elegido en el panel
+weapon.setTool(toolPanel.active);
+
+// Barra de habilidades con las teclas 1 a 0
+const hotbar = new Hotbar(document.body, toolPanel);
+
+toolPanel.onSelect = (tool) => {
+  weapon.setTool(tool);
+  hotbar.sync(tool);
+  sound.play('select');
+};
+
+// HUD: vida, bajas, criaturas, sonido, pantalla de muerte
+const hud = {
+  fill: document.querySelector('#health-fill'),
+  ghost: document.querySelector('#health-ghost'),
+  text: document.querySelector('#health-text'),
+  kills: document.querySelector('#kill-count'),
+  enemies: document.querySelector('#enemy-count'),
+  vignette: document.querySelector('#damage-vignette'),
+  death: document.querySelector('#death-screen'),
+  deathKills: document.querySelector('#death-kills'),
+  sound: document.querySelector('#sound-toggle')
+};
+
+hud.enemies.parentElement.lastChild.textContent = `/${MAX_ENEMIES}`;
+
+function toggleSound() {
+  const muted = sound.toggleMute();
+  hud.sound.textContent = muted ? '♪ OFF' : '♪ ON';
+  hud.sound.classList.toggle('off', muted);
+}
+
+hud.sound.addEventListener('click', toggleSound);
+
+function updateHud() {
+  const hp = Math.max(0, player.hp);
+  const pct = `${(hp / player.maxHp) * 100}%`;
+  hud.fill.style.width = pct;
+  hud.ghost.style.width = pct;
+  hud.fill.classList.toggle('mid', hp <= 60 && hp > 30);
+  hud.fill.classList.toggle('low', hp <= 30);
+  hud.text.textContent = Math.ceil(hp);
+  hud.kills.textContent = enemies.kills;
+  hud.enemies.textContent = enemies.alive;
+  hud.vignette.style.opacity = Math.min(1, player.hurtTimer * 1.2 + (hp < 30 && !player.dead ? 0.25 : 0));
+}
 
 // Vista de depuración: grilla de celdas (G) y bordes de chunks (C)
 const gridOverlay = new GridOverlay(document.querySelector('#game'));
@@ -156,11 +244,26 @@ toolPanel.addToggle('Greedy meshing', 'm', (on) => {
 let infoInterval = 0;
 let streamingInterval = 0;
 
+// Zona donde se simulan partículas (ver updateScene)
+const particleZone = { cx0: 0, cx1: 0, cy0: 0, cy1: 0 };
+let lastZoneKey = '';
+let lastCameraX = 0;
+let lastCameraY = 0;
+let cameraVX = 0;
+let cameraVY = 0;
+
 // Estado del mouse
 let digging = false;
-let usingTool = false;
+let usingTool = false;   // click derecho apretado: dispara
+let firePressed = false; // se apretó en este frame (granadas)
 let mouseX = 0;
 let mouseY = 0;
+
+// Muerte y reinicio
+let deathTimer = 0;
+let pendingReset = false;
+const DEATH_SCREEN_DELAY = 0.9;
+const RESET_DELAY = 3.4;
 
 // GAME LOOP
 
@@ -176,7 +279,11 @@ function generatePools(chunkKeys) {
     );
 
     for (const pool of pools) {
-        createFluidPool(pool);
+        // Sin lugar en LiquidFun: se vuelve a intentar la próxima vez
+        // que se cargue ese chunk (en vez de perder la pileta)
+        if (createFluidPool(pool) === 0) {
+            poolGenerator.generatedChunks.delete(pool.id);
+        }
     }
   }
 }
@@ -184,8 +291,10 @@ function generatePools(chunkKeys) {
 // Todo lo que se actualiza una vez por frame (no a paso fijo)
 function updateScene(dt) {
 
-  // Actualizar personaje
+  // Actualizar personaje (apunta al cursor)
+  player.aimAt(...mouseWorld());
   player.update(dt);
+  sound.setListener(player.x, player.y);
 
   // Seguir al jugador suavemente
   const followSpeed = Math.min(1, 8 * dt);
@@ -209,18 +318,65 @@ function updateScene(dt) {
 
   benchmark.measure('Generacion de piletas', () => { generatePools(created); });
 
-  // Guardar o recuperar partículas fuera de la zona cargada
+  // Botiquines en las regiones recién cargadas
+  if (created.length > 0) medkits.onChunksCreated(created);
+
+  // ZONA DE PARTÍCULAS
+  // El terreno se carga 2 chunks más allá de la pantalla, pero las
+  // partículas solo se SIMULAN en la pantalla + 1 chunk, y + 1 chunk
+  // más hacia donde se mueve la cámara (al caer, el de abajo). Así no
+  // se ve aparecer el líquido y no se simula todo el anillo exterior,
+  // que casi duplicaba las partículas (y el costo de LiquidFun).
+  if (dt > 0) {
+    const vx = (camera.x - lastCameraX) / dt;
+    const vy = (camera.y - lastCameraY) / dt;
+    cameraVX += (vx - cameraVX) * Math.min(1, dt * 6);
+    cameraVY += (vy - cameraVY) * Math.min(1, dt * 6);
+  }
+  lastCameraX = camera.x;
+  lastCameraY = camera.y;
+
+  const LEAD = 0.8;          // segundos de anticipación
+  const leadX = Math.max(-CHUNK_PIXELS, Math.min(CHUNK_PIXELS, cameraVX * LEAD));
+  const leadY = Math.max(-CHUNK_PIXELS, Math.min(CHUNK_PIXELS, cameraVY * LEAD));
+
+  const zone = particleZone;
+  zone.cx0 = Math.floor((camera.x - width / 2 + Math.min(0, leadX)) / CHUNK_PIXELS) - 1;
+  zone.cx1 = Math.floor((camera.x + width / 2 + Math.max(0, leadX)) / CHUNK_PIXELS) + 1;
+  zone.cy0 = Math.floor((camera.y - height / 2 + Math.min(0, leadY)) / CHUNK_PIXELS) - 1;
+  zone.cy1 = Math.floor((camera.y + height / 2 + Math.max(0, leadY)) / CHUNK_PIXELS) + 1;
+
+  const zoneKey = `${zone.cx0},${zone.cx1},${zone.cy0},${zone.cy1}`;
+  const zoneChanged = zoneKey !== lastZoneKey;
+  lastZoneKey = zoneKey;
+
+  // Guardar/recuperar partículas: enseguida si cambió la zona o hay
+  // chunks nuevos (así aparecen antes de entrar en pantalla)
   streamingInterval += dt;
-  if (streamingInterval > 0.25) {
+  if (streamingInterval > 0.25 || created.length > 0 || zoneChanged) {
     benchmark.measure('Streaming de fluidos', () => {
-        updateStreaming(terrain);
+        updateStreaming(terrain, zone);
     });
 
     streamingInterval = 0;
-}
+  }
 
-  // Desplazamiento visual del mundo
+  // Solo se dibujan las partículas visibles (+ margen del desenfoque)
+  setRenderBounds(
+    camera.x - width / 2 - 48,
+    camera.y - height / 2 - 48,
+    camera.x + width / 2 + 48,
+    camera.y + height / 2 + 48
+  );
+
+  // Desplazamiento visual del mundo (+ temblor por explosiones)
   camera.apply(worldLayer, width, height);
+
+  if (weapon.shake > 0) {
+    const s = weapon.shake * weapon.shake * 7;
+    worldLayer.x += Math.round((Math.random() - 0.5) * s);
+    worldLayer.y += Math.round((Math.random() - 0.5) * s);
+  }
 
   // Actualizar información
   infoInterval += dt;
@@ -240,8 +396,68 @@ function updateScene(dt) {
 
 updateScene(0);
 
-// Acceso desde la consola del navegador para depurar
-window.game = { simulation, terrain, player, toolPanel };
+// -------------------------------------
+// MUERTE Y REINICIO DE LA SIMULACIÓN
+// -------------------------------------
+
+function updateDeath(dt) {
+  if (!player.dead) return;
+
+  deathTimer += dt;
+
+  if (deathTimer > DEATH_SCREEN_DELAY) {
+    hud.deathKills.textContent = `CRIATURAS ELIMINADAS: ${enemies.kills}`;
+    hud.death.classList.add('visible');
+  }
+
+  if (deathTimer > RESET_DELAY && !pendingReset) {
+    pendingReset = true;
+  }
+}
+
+// Vuelve todo al estado inicial: terreno de la seed, piletas, sin
+// partículas sueltas ni enemigos, jugador con la vida llena.
+function resetWorld() {
+  pendingReset = false;
+  deathTimer = 0;
+
+  clearAllParticles();
+  terrain.reset();
+  poolGenerator.generatedChunks.clear();
+  simulation.reset();
+  enemies.reset();
+  weapon.reset();
+  medkits.reset();
+
+  player.respawn(0, 0);
+  camera.x = player.x;
+  camera.y = player.y;
+  accumulator = 0;
+
+  hud.death.classList.remove('visible');
+  sound.play('respawn');
+}
+
+// Acceso desde la consola del navegador para depurar.
+// game.step(n) avanza n frames a mano (útil si la pestaña está oculta).
+let fakeTime = 0;
+window.game = {
+  app, simulation, terrain, player, toolPanel, enemies, weapon, sound, medkits, benchmark,
+  resetWorld,
+  step(n = 1, ms = 1000 / 60) {
+    if (!fakeTime) fakeTime = app.ticker.lastTime || performance.now();
+    for (let k = 0; k < n; k++) {
+      fakeTime += ms;
+      app.ticker.update(fakeTime);
+    }
+  },
+  setMouse(worldX, worldY) {
+    mouseX = worldX + worldLayer.x;
+    mouseY = worldY + worldLayer.y;
+  },
+  setFiring(on) { if (on && !usingTool) firePressed = true; usingTool = on; },
+  setDigging(on) { digging = on; }
+};
 
 // PASO FIJO DE FÍSICA
 // La física siempre avanza de a 1/60 s, aunque el juego corra a 30 o
@@ -249,6 +465,7 @@ window.game = { simulation, terrain, player, toolPanel };
 // ejecutan tantos pasos fijos como entren. Así LiquidFun es estable y
 // se comporta igual en cualquier computadora.
 const FIXED_DT = 1 / 60;
+const MAX_STEPS = 2;
 
 // Subiteraciones del solver de partículas que LiquidFun recomienda
 const particleIterations =
@@ -256,6 +473,7 @@ const particleIterations =
 
 let accumulator = 0;
 let stepCount = 0;
+const allLights = [];
 
 let physicsStepsTotal = 0;
 let physicsFrames = 0;
@@ -272,6 +490,10 @@ app.ticker.add((ticker) => {
     // Tiempo del frame
     const dt = Math.min(ticker.deltaMS / 1000, 0.05);
 
+    // Reinicio pendiente (al principio del frame: así LiquidFun borra
+    // las partículas viejas en el próximo Step antes de crear piletas)
+    if (pendingReset) resetWorld();
+
     accumulator += dt;
 
     let physicsSteps = 0;
@@ -280,7 +502,12 @@ app.ticker.add((ticker) => {
     // FÍSICA A PASO FIJO
     // -------------------------------------
 
-    while (accumulator >= FIXED_DT) {
+    // Máximo MAX_STEPS pasos por frame. Sin este tope, un frame lento
+    // obliga a hacer 3 pasos de física en el siguiente, que lo hacen
+    // todavía más lento ("espiral de la muerte": LiquidFun pasaba de
+    // 2 ms a 30 ms y el juego caía a 8 FPS). Si no alcanza, la física
+    // va un poco más lenta en vez de trabar el juego.
+    while (accumulator >= FIXED_DT && physicsSteps < MAX_STEPS) {
 
         physicsSteps++;
 
@@ -319,6 +546,9 @@ app.ticker.add((ticker) => {
 
         accumulator -= FIXED_DT;
     }
+
+    // El tiempo que no se llegó a simular se descarta
+    if (accumulator > FIXED_DT) accumulator = FIXED_DT * 0.5;
 
 
 
@@ -397,11 +627,36 @@ app.ticker.add((ticker) => {
         updateScene(dt);
     });
 
-    // Herramientas
+    // Arma (click derecho) y excavación (click izquierdo)
     benchmark.measure('Herramientas', () => {
-        useTool(dt);
-        digTerrain();
+        // Click izquierdo: el arma dispara el cortador que rompe la roca
+        weapon.update(dt, usingTool && !player.dead, firePressed, toolPanel.radius, digging);
+        firePressed = false;
     });
+
+    // Enemigos: aparición, persecución, ataques y reacciones
+    benchmark.measure('Enemigos', () => {
+        const halfW = app.screen.width / 2;
+        const halfH = app.screen.height / 2;
+        enemies.update(dt, {
+            x0: camera.x - halfW,
+            x1: camera.x + halfW,
+            y0: camera.y - halfH,
+            y1: camera.y + halfH
+        });
+    });
+
+    medkits.update(dt);
+
+    // Sonido de las reacciones (vapor, lava que se enfría)
+    if (simulation.events.sizzle > 0) {
+        const ev = simulation.events;
+        sound.play('sizzle', { x: ev.x, y: ev.y, amount: Math.min(1, 0.3 + ev.sizzle / 12) });
+        ev.sizzle = 0;
+    }
+
+    updateDeath(dt);
+    updateHud();
 
     // Actualizar texturas modificadas
     benchmark.measure('Texturas del terreno', () => {
@@ -422,14 +677,21 @@ app.ticker.add((ticker) => {
 
     benchmark.measure('Iluminacion', () => {
 
-        const lights = getFluidLights(
+        const fluidLights = getFluidLights(
             player.x,
             player.y
         );
 
+        // Luces de líquidos + enemigos + granadas (array reutilizado)
+        allLights.length = 0;
+        for (let k = 0; k < fluidLights.length; k++) allLights.push(fluidLights[k]);
+        for (let k = 0; k < enemies.lights.length; k++) allLights.push(enemies.lights[k]);
+        for (let k = 0; k < medkits.lights.length; k++) allLights.push(medkits.lights[k]);
+        weapon.collectLights(allLights);
+
         lighting.update(
             worldLayer,
-            lights,
+            allLights,
             player
         );
     });
@@ -462,9 +724,6 @@ const canvas = app.canvas;
 
 canvas.style.setProperty('cursor', 'crosshair', 'important');
 
-// Radio de excavación en píxeles
-const DIG_RADIUS = 20;
-
 // Posición del mouse en píxeles de la pantalla del juego
 function updateMouse(event) {
   const rect = canvas.getBoundingClientRect();
@@ -481,46 +740,28 @@ function mouseWorld() {
   return [mouseX - worldLayer.x, mouseY - worldLayer.y];
 }
 
-// Click izquierdo: excavar
-function digTerrain() {
-  if (!digging) return;
+// (El click izquierdo ya no excava en el cursor: el arma dispara el
+// cortador de roca, ver weapon.js -> fireDig / digImpact)
 
-  const [worldX, worldY] = mouseWorld();
-
-  terrain.destroyCircle(
-    worldX,
-    worldY,
-    DIG_RADIUS
-  );
-}
-
-// Click derecho: herramienta seleccionada
-function applyTool(dt) {
-  const [x, y] = mouseWorld();
-
-  toolPanel.active.apply({
-    x,
-    y,
-    radius: toolPanel.radius,
-    dt,
-    sim: simulation,
-    terrain
-  });
-}
-
-function useTool(dt) {
-  if (!usingTool || toolPanel.active.once) return;
-  applyTool(dt);
-}
-
-// Círculo que muestra el área del pincel, del color de la herramienta
+// Mira del arma, del color del elemento elegido. El tamaño muestra el
+// caudal (rueda del mouse).
 function drawBrush() {
   const [x, y] = mouseWorld();
-  const color = Number.parseInt(toolPanel.active.color.slice(1), 16);
+  const color = Number.parseInt(toolPanel.active.color.slice(1, 7), 16);
+  const r = 5 + toolPanel.radius * 0.12;
+  const gap = 3;
+  const alpha = usingTool ? 1 : 0.75;
 
   brushCursor.clear()
-    .circle(x, y, toolPanel.radius)
-    .stroke({ width: 1.5, color, alpha: usingTool ? 0.9 : 0.45 });
+    .circle(x, y, r)
+    .stroke({ width: 1.5, color, alpha })
+    .moveTo(x - r - 5, y).lineTo(x - r + gap, y)
+    .moveTo(x + r - gap, y).lineTo(x + r + 5, y)
+    .moveTo(x, y - r - 5).lineTo(x, y - r + gap)
+    .moveTo(x, y + r - gap).lineTo(x, y + r + 5)
+    .stroke({ width: 1.5, color: 0xffffff, alpha: alpha * 0.85 })
+    .circle(x, y, 1)
+    .fill({ color, alpha });
 }
 
 // Evitar el menú del navegador al hacer click derecho
@@ -533,11 +774,9 @@ canvas.addEventListener('pointerdown', (event) => {
 
   if (event.button === 0) {
     digging = true;
-    digTerrain();
   } else if (event.button === 2) {
     usingTool = true;
-    // Un click corto también hace efecto
-    applyTool(toolPanel.active.once ? 0 : 1 / 15);
+    firePressed = true;
   } else {
     return;
   }
@@ -579,12 +818,21 @@ canvas.addEventListener('wheel', (event) => {
 
 window.addEventListener('keydown', (event) => {
 
-    if (event.key.toLowerCase() === 'p' && !event.repeat) {
+    const key = event.key.toLowerCase();
+
+    if (key === 'p' && !event.repeat) {
 
         createWaterPool(
             player.x - 75,
             player.y - 150
         );
     }
+
+    // N: activar / silenciar el sonido
+    if (key === 'n' && !event.repeat) toggleSound();
+
+    // Q / E: elemento anterior / siguiente
+    if (key === 'q' && !event.repeat) toolPanel.cycle(-1);
+    if (key === 'e' && !event.repeat) toolPanel.cycle(1);
 
 });

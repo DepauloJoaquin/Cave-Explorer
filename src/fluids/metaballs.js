@@ -4,21 +4,22 @@
 // Las partículas se dibujan como círculos sueltos. Para que parezcan
 // un líquido continuo se aplican dos filtros (shaders) al Graphics de
 // cada líquido:
-//   1. BlurFilter: desenfoca los círculos -> los cercanos se mezclan
-//      en una mancha con bordes difusos.
-//   2. metaball.frag: un umbral sobre la transparencia. Donde la
+//   1. Desenfoque horizontal (gaussiano).
+//   2. Desenfoque vertical + umbral sobre la transparencia: donde la
 //      mancha es suficientemente opaca se pinta sólido; donde no,
-//      transparente. Resultado: bordes nítidos y "gotas" que se unen
-//      y se separan como un fluido real.
+//      transparente. Resultado: bordes nítidos y gotas que se unen y se
+//      separan como un fluido real.
+//
+// POR QUÉ NO SE USA EL BlurFilter DE PIXI:
+//   En PixiJS v8 la última pasada del BlurFilter se dibuja con mezcla
+//   (blend) sobre una textura temporal reciclada del pool. Encadenado
+//   antes del umbral, eso dejaba restos de frames anteriores: las gotas
+//   que se separaban se veían como nubes borrosas en vez de gotas.
+//   Estos dos filtros propios escriben siempre el píxel completo, así
+//   que no arrastran nada del frame anterior.
 // =====================================================================
 
-import {
-    Filter,
-    BlurFilter
-} from 'pixi.js';
-
-// Código GLSL del shader de umbral (archivo metaball.frag)
-import fragmentShader from './metaball.frag?raw';
+import { Filter } from 'pixi.js';
 
 // Vertex shader estándar para filtros de PixiJS v8 (solo ubica el
 // rectángulo del filtro en pantalla; no hay que tocarlo)
@@ -26,7 +27,7 @@ const vertexShader = `
 in vec2 aPosition;
 out vec2 vTextureCoord;
 
-uniform vec4 uInputSize;
+uniform highp vec4 uInputSize;
 uniform vec4 uOutputFrame;
 uniform vec4 uOutputTexture;
 
@@ -52,41 +53,107 @@ void main(void)
 }
 `;
 
-// Recibe una lista (o un objeto) de Graphics y les pone los dos filtros
-function setupMetaballs(fluidGraphics) {
+// Desenfoque gaussiano en UNA dirección (uDir), 13 muestras.
+// Si THRESHOLD está definido, además aplica el umbral de metaballs.
+function blurFragment(threshold) {
+    return `
+in vec2 vTextureCoord;
+out vec4 finalColor;
 
-    for (const graphics of Object.values(fluidGraphics)) {
+uniform sampler2D uTexture;
+// highp: tiene que tener la misma precisión que en el vertex shader
+uniform highp vec4 uInputSize;
+uniform highp vec4 uInputClamp;
 
-        // Paso 1: desenfoque (más strength = gotas más "pegajosas")
-        const blurFilter = new BlurFilter({
-            strength: 6,
-            quality: 3
-        });
+uniform vec2 uDir;        // (1,0) horizontal, (0,1) vertical
+uniform float uSpacing;   // separación entre muestras (en píxeles)
+uniform float uThreshold; // opacidad mínima para que "haya líquido"
+uniform float uEdge;      // ancho del borde suave del umbral
+uniform float uSoftness;  // cuánto halo difuminado se deja (0-1)
 
-        // Paso 2: umbral. uThreshold = cuánta opacidad hace falta para
-        // considerar que "hay líquido" (más alto = gotas más chicas)
-        const metaballFilter = Filter.from({
-            gl: {
-                vertex: vertexShader,
-                fragment: fragmentShader
-            },
+void main(void) {
+    vec4 sum = vec4(0.0);
+    float total = 0.0;
 
-            resources: {
-                metaballUniforms: {
-                    uThreshold: {
-                        value: 0.45,
-                        type: 'f32'
-                    }
-                }
+    for (int i = -6; i <= 6; i++) {
+        float f = float(i);
+        // Gaussiana con sigma = 2.6 muestras
+        float w = exp(-(f * f) / 13.5);
+        vec2 uv = vTextureCoord + uDir * (f * uSpacing) * uInputSize.zw;
+        uv = clamp(uv, uInputClamp.xy, uInputClamp.zw);
+        sum += texture(uTexture, uv) * w;
+        total += w;
+    }
+
+    sum /= total;
+${threshold ? `
+    // Umbral: 0 por debajo, 1 por encima, con un borde de ±uEdge
+    float hard = smoothstep(uThreshold - uEdge, uThreshold + uEdge, sum.a);
+
+    // Difuminado: se mezcla un poco del halo desenfocado alrededor de
+    // las gotas (uSoftness = 0 bordes duros, 1 todo desenfocado). El
+    // centro de las gotas sigue sólido.
+    float soft = smoothstep(0.02, uThreshold + uEdge, sum.a);
+    float alpha = mix(hard, soft, uSoftness);
+
+    // Recuperar el color (PixiJS usa alfa premultiplicado)
+    vec3 color = sum.a > 0.001 ? sum.rgb / sum.a : vec3(0.0);
+
+    finalColor = vec4(color * alpha, alpha);
+` : `
+    finalColor = sum;
+`}
+}
+`;
+}
+
+const BLUR_FRAG = blurFragment(false);
+const THRESHOLD_FRAG = blurFragment(true);
+
+// Cuánto se difuminan los bordes de los líquidos (0.35 = 35%)
+export const LIQUID_SOFTNESS = 0.35;
+
+function makePass({ horizontal, spacing, threshold = 0, edge = 0.05, softness = 0 }) {
+    const filter = Filter.from({
+        gl: {
+            vertex: vertexShader,
+            fragment: threshold > 0 ? THRESHOLD_FRAG : BLUR_FRAG
+        },
+        resources: {
+            passUniforms: {
+                uDir: { value: horizontal ? [1, 0] : [0, 1], type: 'vec2<f32>' },
+                uSpacing: { value: spacing, type: 'f32' },
+                uThreshold: { value: threshold, type: 'f32' },
+                uEdge: { value: edge, type: 'f32' },
+                uSoftness: { value: softness, type: 'f32' }
             }
-        });
+        },
+        // Misma resolución que la pantalla (en pantallas retina evita
+        // que el líquido se vea borroso al escalar)
+        resolution: 'inherit'
+    });
 
-        // Margen extra para que el desenfoque no se corte en los bordes
-        metaballFilter.padding = 16;
+    // Margen para que el desenfoque no se corte en los bordes
+    filter.padding = Math.ceil(spacing * 7) + 2;
+    return filter;
+}
 
+// Desenfoque suave en dos pasadas (para los gases)
+export function createSoftBlur(spacing = 2.2) {
+    return [
+        makePass({ horizontal: true, spacing }),
+        makePass({ horizontal: false, spacing })
+    ];
+}
+
+// Recibe una lista (o un objeto) de Graphics y les pone los filtros
+function setupMetaballs(fluidGraphics) {
+    for (const graphics of Object.values(fluidGraphics)) {
+        // spacing: cuánto se "pegan" las gotas entre sí.
+        // threshold: más alto = gotas más chicas y separadas.
         graphics.filters = [
-            blurFilter,
-            metaballFilter
+            makePass({ horizontal: true, spacing: 1.7 }),
+            makePass({ horizontal: false, spacing: 1.7, threshold: 0.42, edge: 0.06, softness: LIQUID_SOFTNESS })
         ];
     }
 }

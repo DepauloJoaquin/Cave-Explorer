@@ -102,7 +102,18 @@ export class Simulation {
         this.useOptimizedBuffer = true;
         this.lastThermalCellCount = 0;
         this.lastNeighborChecks = 0;
+        // Contadores que main.js lee para los sonidos de reacciones
+        this.events = { sizzle: 0, x: 0, y: 0 };
+        this.onExplosion = null;
         this.ensure(4096);
+    }
+
+    // Reinicio de la partida
+    reset() {
+        this.spawnQueue.length = 0;
+        this.explosions.length = 0;
+        this.spawnCarry = 0;
+        this.events.sizzle = 0;
     }
 
     ensure(n) {
@@ -358,6 +369,14 @@ export class Simulation {
 
             const out = byId[NE[k]];
 
+            // Eventos para el sonido: vapor que se forma, lava que se
+            // solidifica de golpe (chisporroteo)
+            if (out.key === 'steam' || (byId[E[k]].incandescent && out.state === 'solid')) {
+                this.events.sizzle++;
+                this.events.x = X[k];
+                this.events.y = Y[k];
+            }
+
             if (out.state === 'solid') {
                 killParticle(v, i);
                 this.placeCells(X[k], Y[k], out, NT[k]);
@@ -392,6 +411,8 @@ export class Simulation {
         for (const ex of this.explosions) {
             this.applyImpulse(ex.x, ex.y, 20 * ex.power, ex.power * 3);
             terrain.destroyCircle(ex.x, ex.y, ex.power * 4);
+            // Aviso para sonido y daño a enemigos/jugador (main.js)
+            this.onExplosion?.(ex.x, ex.y, ex.power);
         }
 
         this.explosions.length = 0;

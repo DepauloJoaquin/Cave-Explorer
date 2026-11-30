@@ -29,7 +29,7 @@ export class ToolPanel {
                 </label>
                 <div class="tool-groups"></div>
                 <div class="tool-probe"><span class="probe-label">Bajo el cursor</span><b class="probe-value">—</b></div>
-                <p class="tool-hint">Click derecho: usar · Rueda: tamaño · T: ocultar</p>
+                <p class="tool-hint">Click derecho: disparar · Q/E: cambiar · Rueda: caudal · T: ocultar</p>
             </div>
         `;
 
@@ -137,6 +137,20 @@ export class ToolPanel {
         this.panel.querySelector('.tool-swatch').style.background = tool.color;
         this.panel.querySelector('.tool-active-name').textContent = tool.name;
         this.panel.querySelector('.tool-active-desc').textContent = tool.description ?? '';
+
+        // Aviso (main.js: color del arma y sonido)
+        this.onSelect?.(tool);
+    }
+
+    // Elegir la herramienta anterior/siguiente (teclas Q / E)
+    cycle(step) {
+        const list = [...this.buttons.keys()]
+            .map((id) => TOOLS.find((t) => t.id === id))
+            .filter(Boolean);
+        const index = list.indexOf(this.active);
+        const next = list[(index + step + list.length) % list.length];
+        this.select(next);
+        this.buttons.get(next.id)?.scrollIntoView({ block: 'nearest' });
     }
 
     changeRadius(delta) {

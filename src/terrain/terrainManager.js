@@ -47,6 +47,11 @@ import {
 
 import { AMBIENT } from '../elements/elements.js';
 
+// Chunks cargados más allá del borde de la pantalla (cada lado)
+const LOAD_MARGIN = 2;
+// Se descargan recién cuando quedan más lejos que esto
+const UNLOAD_MARGIN = 3;
+
 // Clave numérica de un chunk (evita crear strings en los bucles calientes).
 // Desplaza las coordenadas para que sean positivas y las "empaqueta"
 // en un solo número: (cx, cy) -> cx * 65536 + cy.
@@ -346,8 +351,11 @@ export class TerrainManager {
   // para generar las piletas una sola vez).
   update(centerX, centerY, screenWidth, screenHeight) {
     // Chunks extra alrededor de la pantalla, para que nunca se vea
-    // aparecer el terreno y las partículas tengan colisiones fuera de vista
-    const margin = 1;
+    // aparecer el terreno ni las partículas (aunque caigas o te muevas
+    // rápido): se cargan LOAD_MARGIN chunks más allá de cada borde y se
+    // descargan recién al pasar UNLOAD_MARGIN (así no se cargan y
+    // descargan una y otra vez justo en el límite).
+    const margin = LOAD_MARGIN;
     const created = [];
 
     const left = Math.floor(
@@ -392,9 +400,14 @@ export class TerrainManager {
       }
     }
 
-    // Descargar chunks lejanos
+    // Descargar chunks lejanos (con un chunk más de tolerancia)
+    const extra = UNLOAD_MARGIN - LOAD_MARGIN;
+
     for (const [key, chunk] of this.chunks) {
-      if (!needed.has(key)) {
+      const far = chunk.chunkX < left - extra || chunk.chunkX > right + extra ||
+                  chunk.chunkY < top - extra || chunk.chunkY > bottom + extra;
+
+      if (!needed.has(key) && far) {
 
         // Eliminar el cuerpo físico
         destroyChunkPhysics(chunk.physicsBody);
@@ -466,6 +479,26 @@ export class TerrainManager {
     return true;
   }
 
+
+  // Volver el mundo a como lo generó la seed (reinicio de la partida):
+  // descarga todos los chunks y olvida las modificaciones.
+  reset() {
+    for (const chunk of this.chunks.values()) {
+      destroyChunkPhysics(chunk.physicsBody);
+      this.container.removeChild(chunk.sprite);
+      chunk.sprite.destroy();
+      chunk.texture.destroy(true);
+    }
+
+    this.chunks.clear();
+    this.chunkIndex.clear();
+    this.modified.clear();
+    this.physicsDirtyChunks.clear();
+    this.textureDirtyChunks.clear();
+    this.cellTemp.clear();
+    this.cellLatent.clear();
+    this.glowing.clear();
+  }
 
   get count() {
     return this.chunks.size;

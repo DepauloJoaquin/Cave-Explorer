@@ -7,24 +7,33 @@
 //   - Colisión: antes de moverse revisa si su rectángulo tocaría
 //     alguna celda sólida (terrain.getCell). Se mueve de a pasos de
 //     3 px por eje para no atravesar paredes finas.
+//
+// Dibujo: sprite del astronauta (mira hacia el cursor) + arma que rota
+// apuntando al cursor. Vida, daño, regeneración y muerte.
 // =====================================================================
 
-import { Graphics } from 'pixi.js';
+import { Container, Sprite, Graphics } from 'pixi.js';
 import { CELL_SIZE, MATERIAL } from '../terrain/config.js';
+import { TEX, getWeaponTexture } from '../game/sprites.js';
+import { sound } from '../audio/sound.js';
+
+// Dónde se agarra el arma (relativo al centro del colisionador)
+const HAND_X = 4;
+const HAND_Y = 1;
+
+// Punto de giro del arma dentro de su textura (empuñadura)
+const WEAPON_ANCHOR_X = 0.36;
+const WEAPON_ANCHOR_Y = 0.62;
 
 export class Player {
   constructor(x, y, terrain) {
-    this.x = x;
-    this.y = y;
     this.terrain = terrain;
+    this.spawnX = x;
+    this.spawnY = y;
 
     // Tamaño del rectángulo de colisión (px)
-    this.width = 16;
-    this.height = 24;
-
-    // Velocidad actual (px/s)
-    this.vx = 0;
-    this.vy = 0;
+    this.width = 14;
+    this.height = 30;
 
     this.speed = 180;        // velocidad horizontal
     this.gravity = 650;      // aceleración hacia abajo
@@ -32,18 +41,19 @@ export class Player {
     this.maxFallSpeed = 450;
     this.maxRiseSpeed = 180;
 
+    this.maxHp = 100;
+
     // Teclas apretadas en este momento
     this.keys = new Set();
 
-    // Dibujo: cuerpo amarillo + visor
-    this.graphic = new Graphics();
-    this.graphic
-      .roundRect(-8, -12, 16, 24, 4)
-      .fill(0xf0d78b)
-      .roundRect(-5, -8, 10, 6, 2)
-      .fill(0x263d55);
+    // Hacia dónde apunta (coordenadas del mundo)
+    this.aimX = x + 100;
+    this.aimY = y;
+    this.aimAngle = 0;
+    this.facing = 1;
 
-    this.graphic.position.set(this.x, this.y);
+    this.buildGraphics();
+    this.respawn(x, y);
 
     window.addEventListener('keydown', (event) => {
       const key = event.key.toLowerCase();
@@ -61,6 +71,117 @@ export class Player {
       this.keys.clear();
     });
   }
+
+  buildGraphics() {
+    this.graphic = new Container();
+
+    // Llama del propulsor (detrás del cuerpo)
+    this.flame = new Graphics();
+    this.graphic.addChild(this.flame);
+
+    this.body = new Sprite(TEX.player_side_a);
+    this.body.anchor.set(0.5, 1);
+    this.graphic.addChild(this.body);
+
+    this.weapon = new Sprite(TEX.weapon);
+    this.weapon.anchor.set(WEAPON_ANCHOR_X, WEAPON_ANCHOR_Y);
+    this.graphic.addChild(this.weapon);
+
+    // Fogonazo en la boca del arma
+    this.muzzle = new Graphics();
+    this.graphic.addChild(this.muzzle);
+
+    this.walkFrames = [TEX.player_walk1, TEX.player_side_a, TEX.player_walk2, TEX.player_side_a];
+  }
+
+  respawn(x = this.spawnX, y = this.spawnY) {
+    this.x = x;
+    this.y = y;
+    this.vx = 0;
+    this.vy = 0;
+    this.hp = this.maxHp;
+    this.dead = false;
+    this.hurtTimer = 0;
+    this.invuln = 1.5;
+    this.sinceDamage = 10;
+    this.walkTime = 0;
+    this.stepTime = 0;
+    this.grounded = false;
+    this.hovering = false;
+    this.flash = 0;
+    this.healFlash = 0;
+    this.graphic.visible = true;
+    this.graphic.alpha = 1;
+    this.graphic.rotation = 0;
+  }
+
+  // Elemento cargado en el arma: el tanque toma su color
+  setWeaponColor(color) {
+    this.weapon.texture = getWeaponTexture(color);
+  }
+
+  aimAt(x, y) {
+    this.aimX = x;
+    this.aimY = y;
+  }
+
+  // Punto de giro del arma en el mundo
+  get handX() {
+    return this.x + HAND_X * this.facing;
+  }
+
+  get handY() {
+    return this.y + HAND_Y;
+  }
+
+  // Boca del arma (de dónde salen los disparos), en el mundo
+  get muzzleX() {
+    return this.handX + Math.cos(this.aimAngle) * 17;
+  }
+
+  get muzzleY() {
+    return this.handY + Math.sin(this.aimAngle) * 17 - 2;
+  }
+
+  // ---------------------------------------------------------------
+  // VIDA
+  // ---------------------------------------------------------------
+
+  // amount: puntos de vida. continuous: daño por segundo (lava,
+  // ácido...) que no dispara el sonido en cada frame.
+  damage(amount, { continuous = false } = {}) {
+    if (this.dead || amount <= 0) return;
+    if (!continuous && this.invuln > 0) return;
+
+    this.hp = Math.max(0, this.hp - amount);
+    this.sinceDamage = 0;
+    this.flash = 0.15;
+    this.hurtTimer = Math.min(1, this.hurtTimer + (continuous ? amount * 0.02 : 0.5));
+
+    if (!continuous) {
+      this.invuln = 0.35;
+      sound.play('player_hurt');
+    } else {
+      sound.play('player_hurt', { volume: 0.5 });
+    }
+
+    if (this.hp <= 0) {
+      this.dead = true;
+      sound.play('player_death');
+    }
+  }
+
+  // Curar (botiquines)
+  heal(amount) {
+    if (this.dead || amount <= 0) return;
+    this.hp = Math.min(this.maxHp, this.hp + amount);
+    this.healFlash = 0.6;
+    this.hurtTimer = 0;
+  }
+
+  // ---------------------------------------------------------------
+  // COLISIONES
+  // ---------------------------------------------------------------
 
   // ¿Hay terreno sólido en este punto (px)?
   isSolidAt(x, y) {
@@ -97,7 +218,7 @@ export class Player {
   // choca, se frena en ese eje y se queda en la última posición libre.
   moveAxis(amount, axis) {
     const steps = Math.ceil(Math.abs(amount) / 3);
-    if (steps === 0) return;
+    if (steps === 0) return false;
 
     const step = amount / steps;
 
@@ -108,16 +229,42 @@ export class Player {
       if (this.collidesAt(nextX, nextY)) {
         if (axis === 'x') this.vx = 0;
         else this.vy = 0;
-        break;
+        return true;
       }
 
       this.x = nextX;
       this.y = nextY;
     }
+
+    return false;
   }
 
-  // Se llama una vez por frame desde main.js
+  // Si el terreno aparece encima del jugador (celdas colocadas, roca
+  // que se solidifica) lo empuja hacia el lugar libre más cercano.
+  unstuck() {
+    if (!this.collidesAt(this.x, this.y)) return;
+
+    for (let r = CELL_SIZE; r <= CELL_SIZE * 6; r += CELL_SIZE) {
+      for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1]]) {
+        if (!this.collidesAt(this.x + dx * r, this.y + dy * r)) {
+          this.x += dx * r;
+          this.y += dy * r;
+          return;
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // ACTUALIZACIÓN (una vez por frame desde main.js)
+  // ---------------------------------------------------------------
+
   update(dt) {
+    if (this.dead) {
+      this.updateDeath(dt);
+      return;
+    }
+
     const left = this.keys.has('a') || this.keys.has('arrowleft');
     const right = this.keys.has('d') || this.keys.has('arrowright');
     const hover = this.keys.has('w') ||
@@ -143,14 +290,132 @@ export class Player {
       Math.min(this.vy, this.maxFallSpeed)
     );
 
+    this.unstuck();
+
+    const fallSpeed = this.vy;
+
     // Mover primero en X y después en Y: así se puede deslizar
     // contra una pared en lugar de quedar trabado
     this.moveAxis(this.vx * dt, 'x');
-    this.moveAxis(this.vy * dt, 'y');
+    const hitY = this.moveAxis(this.vy * dt, 'y');
+
+    const wasGrounded = this.grounded;
+    this.grounded = this.collidesAt(this.x, this.y + 1);
+
+    if (this.grounded && !wasGrounded && hitY && fallSpeed > 200) {
+      sound.play('land', { volume: Math.min(1, fallSpeed / 450) });
+    }
+
+    this.hovering = hover;
+    sound.loop('jetpack', hover ? 1 : 0);
+
+    // Vida: invulnerabilidad breve y regeneración lenta
+    this.invuln = Math.max(0, this.invuln - dt);
+    this.flash = Math.max(0, this.flash - dt);
+    this.hurtTimer = Math.max(0, this.hurtTimer - dt * 1.5);
+    this.sinceDamage += dt;
+
+    if (this.sinceDamage > 4 && this.hp < this.maxHp) {
+      this.hp = Math.min(this.maxHp, this.hp + 5 * dt);
+    }
+
+    if (this.hp < 30) {
+      sound.play('low_health', { volume: 0.6 });
+    }
+
+    this.updateGraphics(dt);
+  }
+
+  updateDeath(dt) {
+    sound.loop('jetpack', 0);
+    this.graphic.rotation += (this.facing * Math.PI / 2 - this.graphic.rotation) * Math.min(1, dt * 6);
+    this.graphic.alpha = Math.max(0.35, this.graphic.alpha - dt * 0.5);
+    this.flame.clear();
+    this.muzzle.clear();
+  }
+
+  updateGraphics(dt) {
+    // Mirar hacia el cursor
+    const dx = this.aimX - this.x;
+    this.facing = dx < 0 ? -1 : 1;
+    this.aimAngle = Math.atan2(this.aimY - this.handY, this.aimX - this.handX);
+
+    // Animación de caminar
+    const walking = this.grounded && Math.abs(this.vx) > 1;
+
+    if (walking) {
+      // Caminar de espaldas al cursor anima al revés
+      const backwards = Math.sign(this.vx) !== this.facing;
+      this.walkTime += dt * (backwards ? -1 : 1);
+      const frames = this.walkFrames;
+      const index = ((Math.floor(this.walkTime * 9) % frames.length) + frames.length) % frames.length;
+      this.body.texture = frames[index];
+
+      this.stepTime += dt;
+      if (this.stepTime > 0.24) {
+        this.stepTime = 0;
+        sound.play('step', { volume: 0.7, pitch: 0.8 + Math.random() * 0.4 });
+      }
+    } else if (!this.grounded) {
+      // En el aire: piernas abiertas (paso)
+      this.body.texture = TEX.player_walk2;
+    } else {
+      this.body.texture = TEX.player_side_a;
+      this.walkTime = 0;
+    }
+
+    this.body.scale.x = this.facing;
+    this.body.position.set(0, this.height / 2 + 2);
+
+    // Arma: gira alrededor de la empuñadura; si apunta a la izquierda
+    // se espeja en Y para no quedar dada vuelta
+    this.weapon.position.set(HAND_X * this.facing, HAND_Y);
+    this.weapon.rotation = this.aimAngle;
+    this.weapon.scale.y = this.facing;
+
+    // Parpadeo rojo al recibir daño, verde al curarse
+    this.healFlash = Math.max(0, this.healFlash - dt);
+    const tint = this.flash > 0
+      ? 0xff6b6b
+      : this.healFlash > 0 && Math.floor(this.healFlash * 12) % 2 === 0 ? 0xb8ffb0 : 0xffffff;
+    this.body.tint = tint;
+    this.weapon.tint = tint;
+    this.graphic.alpha = this.invuln > 0 && this.flash <= 0 && Math.floor(this.invuln * 20) % 2 === 0 ? 0.75 : 1;
+
+    // Llama del propulsor
+    this.flame.clear();
+    if (this.hovering) {
+      const fx = -this.facing * 6;
+      const fy = this.height / 2 - 6;
+      const len = 6 + Math.random() * 6;
+      this.flame
+        .moveTo(fx - 3, fy)
+        .lineTo(fx, fy + len)
+        .lineTo(fx + 3, fy)
+        .fill({ color: 0xffa640, alpha: 0.9 })
+        .moveTo(fx - 1.5, fy)
+        .lineTo(fx, fy + len * 0.6)
+        .lineTo(fx + 1.5, fy)
+        .fill({ color: 0xfff2b0, alpha: 0.95 });
+    }
 
     this.graphic.position.set(
       Math.round(this.x),
       Math.round(this.y)
     );
+  }
+
+  // Fogonazo de un frame (lo llama el arma al disparar)
+  drawMuzzle(color, size = 1) {
+    this.muzzle.clear();
+    if (size <= 0) return;
+    const mx = this.muzzleX - this.x;
+    const my = this.muzzleY - this.y;
+    const r = (2.5 + Math.random() * 2) * size;
+    this.muzzle
+      .circle(mx, my, r + 2)
+      .fill({ color, alpha: 0.35 })
+      .circle(mx, my, r)
+      .fill({ color: 0xffffff, alpha: 0.8 });
   }
 }
