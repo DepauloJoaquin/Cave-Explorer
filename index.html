@@ -1,42 +1,49 @@
 <!doctype html>
 <html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#080d17" />
-  <title>Cave Explorer · Etapa 1</title>
-</head>
-  <link rel="stylesheet" href="./style.css">
-<body>
-  <div id="game" aria-label="Juego de exploración de cuevas"></div>
-  <div class="hud">
-    <div class="brand"><span class="brand-symbol">◈</span><div><b>CAVE EXPLORER</b><small>ETAPA 01 / EXPLORACIÓN</small></div></div>
-    <div class="coordinates"><span class="online-dot"></span><span id="coordinates">X 0 · Y 0</span><span class="separator">/</span><span id="chunk-count">0 chunks</span><span class="separator">/</span><span class="fps" id="fps">-- FPS</span></div>
-  </div>
-  <div class="vitals">
-    <div class="vital-row">
-      <span class="vital-icon">✚</span>
-      <div class="health-bar"><div class="health-fill" id="health-fill"></div><div class="health-ghost" id="health-ghost"></div></div>
-      <span class="health-text" id="health-text">100</span>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080d17" />
+    <title>Cave Explorer · Etapa 1</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "pixi.js": "https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.mjs"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="game" aria-label="Juego de exploración de cuevas"></div>
+    <div class="hud">
+      <div class="brand"><span class="brand-symbol">◈</span><div><b>CAVE EXPLORER</b><small>ETAPA 01 / EXPLORACIÓN</small></div></div>
+      <div class="coordinates"><span class="online-dot"></span><span id="coordinates">X 0 · Y 0</span><span class="separator">/</span><span id="chunk-count">0 chunks</span><span class="separator">/</span><span class="fps" id="fps">-- FPS</span></div>
     </div>
-    <div class="vital-stats">
-      <span>BAJAS <b id="kill-count">0</b></span>
-      <span class="divider"></span>
-      <span>CRIATURAS <b id="enemy-count">0</b>/5</span>
-      <span class="divider"></span>
-      <button type="button" class="sound-toggle" id="gun-toggle" title="Cambiar arma (X)">AR15</button>
-      <span class="divider"></span>
-      <button type="button" class="sound-toggle" id="sound-toggle" title="Sonido (N)">♪ ON</button>
+    <div class="vitals">
+      <div class="vital-row">
+        <span class="vital-icon">✚</span>
+        <div class="health-bar"><div class="health-fill" id="health-fill"></div><div class="health-ghost" id="health-ghost"></div></div>
+        <span class="health-text" id="health-text">100</span>
+      </div>
+      <div class="vital-stats">
+        <span>BAJAS <b id="kill-count">0</b></span>
+        <span class="divider"></span>
+        <span>CRIATURAS <b id="enemy-count">0</b>/5</span>
+        <span class="divider"></span>
+        <button type="button" class="sound-toggle" id="gun-toggle" title="Cambiar arma (X)">AR15</button>
+        <span class="divider"></span>
+        <button type="button" class="sound-toggle" id="sound-toggle" title="Sonido (N)">♪ ON</button>
+      </div>
     </div>
-  </div>
-  <div class="damage-vignette" id="damage-vignette"></div>
-  <div class="death-screen" id="death-screen">
-    <div class="death-title">TE ALCANZARON</div>
-    <div class="death-sub">Reiniciando la simulación<span class="death-dots"></span></div>
-    <div class="death-kills" id="death-kills"></div>
-  </div>
-  <div class="help"><strong>CONTROLES</strong><span>W A S D / ↑ ← ↓ →</span><span class="divider"></span><span>Click izq: disparar · X: escopeta / AR15</span><span class="divider"></span><span>Click der: disparar elemento</span><span class="divider"></span><span>1–0 / Q E: habilidad</span><span class="divider"></span><span>N: sonido · F: pantalla completa</span><span class="divider"></span><span>Esc: menú</span></div>
-  <div class="corner-label">MUNDO PROCEDURAL <span>·</span> SEED <span id="seed-label"></span></div>
-  <script type="module" src="/src/main.js"></script>
-</body>
+    <div class="damage-vignette" id="damage-vignette"></div>
+    <div class="death-screen" id="death-screen">
+      <div class="death-title">TE ALCANZARON</div>
+      <div class="death-sub">Reiniciando la simulación<span class="death-dots"></span></div>
+      <div class="death-kills" id="death-kills"></div>
+    </div>
+    <div class="help"><strong>CONTROLES</strong><span>W A S D / ↑ ← ↓ →</span><span class="divider"></span><span>Click izq: disparar · X: escopeta / AR15</span><span class="divider"></span><span>Click der: disparar elemento</span><span class="divider"></span><span>1–0 / Q E: habilidad</span><span class="divider"></span><span>N: sonido · F: pantalla completa</span><span class="divider"></span><span>Esc: menú</span></div>
+    <div class="corner-label">MUNDO PROCEDURAL <span>·</span> SEED <span id="seed-label"></span></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
 </html>
