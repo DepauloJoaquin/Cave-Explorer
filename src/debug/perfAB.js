@@ -39,16 +39,56 @@ export async function run(ms = 6000, label = '') {
     for (const x of s) for (const [k, v] of Object.entries(x.sections)) sec[k] = (sec[k] || 0) + v / n;
     const fr = s.map((x) => x.frameMS).sort((a, c) => a - c);
     const st = g.fluids.getParticleStats();
+    const steps = s.reduce((a, x) => a + x.steps, 0);
+    const lf = s.reduce((a, x) => a + (x.sections.LiquidFun || 0), 0);
     return {
         label,
         fps: Math.round((n * 1000) / (ms - 500)),
         p99ms: +(fr[Math.floor(n * 0.99)] ?? 0).toFixed(2),
+        // Costo de un paso de LiquidFun y pasos por segundo (60 = física
+        // a tiempo real; menos = la física se atrasa)
+        lfStepMs: +(lf / Math.max(1, steps)).toFixed(2),
+        stepsPerSec: Math.round((steps * 1000) / (ms - 500)),
         cpu: +(s.reduce((a, x) => a + x.cpuMS, 0) / n).toFixed(3),
         gpu: +(s.reduce((a, x) => a + (x.gpuMS || 0), 0) / n).toFixed(3),
         top: Object.entries(sec).sort((a, c) => c[1] - a[1]).slice(0, 12).map(([k, v]) => `${k} ${v.toFixed(3)}`),
         parts: st.dense + st.gas,
         chunks: g.terrain.chunks.size
     };
+}
+
+// Escena de prueba repetible: preset, FPS sin límite, zoom elegido y el
+// mundo reiniciado (las piletas recién creadas, todavía moviéndose:
+// es el caso más caro para LiquidFun)
+export async function scenario(preset = 'ultra', { zoom = 0.5, ms = 6000, extra = {}, reset = true } = {}) {
+    const g = window.game;
+    const { applyPreset } = await import('/src/core/settings.js');
+    applyPreset(preset);
+    g.updateSettings({ fpsCap: -1, cameraZoom: zoom, ...extra });
+    if (reset) g.resetWorld();
+    await sleep(1500);
+    return run(ms, preset);
+}
+
+// Partículas metidas dentro de la roca (se escaparon por una pared sin
+// colisiones). Debería dar 0 o casi 0.
+export function leaks() {
+    const g = window.game;
+    let inside = 0;
+    let total = 0;
+    for (let s = 0; s < 2; s++) {
+        const v = g.fluids.view(s);
+        const heapF = g.Box2D.HEAPF32;
+        const heapU = g.Box2D.HEAPU8;
+        for (let i = 0; i < v.count; i++) {
+            if (heapU[v.col + i * 4] === 0) continue;
+            total++;
+            const x = heapF[v.pos + i * 2] * 100;
+            const y = heapF[v.pos + i * 2 + 1] * 100;
+            if (g.terrain.getLoadedCell(Math.floor(x / 8), Math.floor(y / 8)) > 0) inside++;
+        }
+    }
+    return { inside, total };
 }
 
 export async function heavy(label = 'pesado') {

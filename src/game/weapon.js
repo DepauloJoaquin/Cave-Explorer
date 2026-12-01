@@ -88,8 +88,27 @@ const laserRate = (power) => Math.max(0.72, Math.min(1.3, 1.12 - (power - 1) * 0
 const SHOTGUN_COOLDOWN = 0.85;  // bombeo entre disparo y disparo (s)
 const SHOTGUN_PELLETS = 9;
 const PELLET_SPEED = 1500;      // px/s
-const PELLET_DAMAGE = 8;        // por perdigón
-const PELLET_DIG = 4.5;         // agujero de cada perdigón en la roca (px)
+const PELLET_DAMAGE = 17;       // por perdigón (9 juntos = ~150, más que la vida de una criatura)
+const PELLET_DIG = 7;           // agujero de cada perdigón en la roca (px)
+const PELLET_HIT_RADIUS = 5;    // qué tan cerca tiene que pasar de una criatura (px)
+const PELLET_KNOCKBACK = 0.13;  // empuje a la criatura (fracción de la velocidad)
+const PELLET_BURN = 2.5;        // aliento de dragón: segundos que la criatura arde
+const PELLET_HEAT = 140;        // calor que deja en la roca donde pega (enciende cosas)
+
+// Lugar cerrado (para el sonido): rayos desde el jugador; si casi
+// ninguno llega lejos, está encerrado. En un pasillo los rayos a lo
+// largo del pasillo sí llegan lejos -> suena normal.
+const ROOM_RAYS = 48;
+const ROOM_OPEN_DIST = 330;     // px: un rayo que llega más lejos = salida abierta
+
+// Color del fuego según la vida que le queda (1 = recién nacido)
+function fireColor(f) {
+    if (f > 0.78) return 0xfff2c0;
+    if (f > 0.56) return 0xffc040;
+    if (f > 0.36) return 0xff7420;
+    if (f > 0.18) return 0xd8381a;
+    return 0x4a2620;
+}
 // Ángulo total del abanico (radianes): pincel 8 -> ~2°, pincel 96 -> ~37°
 export const shotgunSpread = (radius) => 0.035 + (Math.max(8, Math.min(96, radius)) - 8) / 88 * 0.6;
 
@@ -132,8 +151,10 @@ export class Weapon {
         this.beamPhase = 0;
 
         this.digCooldown = 0;
-        // Arma del click izquierdo: la última elegida (por defecto el AR15)
-        this.gun = settings.leftGun === 'shotgun' ? 'shotgun' : 'ar15';
+        // Arma del click izquierdo: siempre arranca con el AR15 (con X se
+        // puede cambiar a la escopeta durante la partida). Las demás armas
+        // (Escopeta, AR15...) están en el panel de Herramientas, click derecho.
+        this.gun = 'ar15';
         this.cutting = false;
         this.debris = [];
         this.lastImpact = null;
@@ -179,6 +200,7 @@ export class Weapon {
         if (tool.element) return tool.element.state === 'solid' ? 'bolt' : 'stream';
         if (tool.id === 'explosion') return 'grenade';
         if (tool.id === 'shotgun') return 'shotgun';
+        if (tool.id === 'ar15') return 'ar15';
         if (tool.id === 'heat' || tool.id === 'cold' || tool.id === 'erase') return 'beam';
         return 'none';
     }
@@ -193,6 +215,7 @@ export class Weapon {
         this.digCooldown -= dt;
         this.muzzleFlash = Math.max(0, (this.muzzleFlash ?? 0) - dt);
         this.shake = Math.max(0, this.shake - dt * 3);
+        if (this.breath) this.breath.t -= dt;
 
         const player = this.player;
         const canFire = !player.dead;
@@ -201,10 +224,14 @@ export class Weapon {
         let streaming = false;
         let beam = null;
 
+        // AR15 elegido en el panel de Herramientas: dispara con el click derecho
+        const rightAr15 = canFire && firing && kind === 'ar15';
+
         // ---- Click izquierdo: escopeta o AR15 ----
-        this.cutting = canFire && digging && this.gun === 'ar15';
-        if (this.cutting) {
-            this.drawCutterFlame();
+        const leftAr15 = canFire && digging && this.gun === 'ar15';
+        this.cutting = leftAr15 || rightAr15;
+        if (this.cutting) this.drawCutterFlame();
+        if (leftAr15) {
             while (this.digCooldown <= 0) {
                 this.fireDig(radius);
                 this.digCooldown += 1 / DIG_RATE;
@@ -235,6 +262,13 @@ export class Weapon {
             if (kind === 'shotgun' && this.cooldown <= 0 && pressed) {
                 this.fireShotgun(radius);
                 this.cooldown = SHOTGUN_COOLDOWN;
+            } else if (kind === 'ar15') {
+                // Automático: DIG_RATE balas por segundo mientras se mantiene
+                if (this.cooldown < -0.05) this.cooldown = 0;
+                while (this.cooldown <= 0) {
+                    this.fireDig(radius);
+                    this.cooldown += 1 / DIG_RATE;
+                }
             } else if (kind === 'stream') {
                 this.fireStream(dt, radius);
                 streaming = true;
@@ -426,7 +460,11 @@ export class Weapon {
                     color: Number.parseInt(palette[Math.floor(Math.random() * palette.length)].slice(1, 7), 16)
                 });
             }
-            this.debris.push({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.06, max: 0.06, size: 3.5, color: 0xffe2a0 });
+            this.debris.push({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.08, max: 0.08, size: 5, color: 0xffb050 });
+            // Aliento de dragón: salpicón de fuego que rebota en la pared
+            // y calienta la roca (madera, aceite, pólvora... se encienden)
+            this.fireBurst(x, y, -dirX * 90, -dirY * 90, 4, 1);
+            this.sim.heatArea?.(cx, cy, 10, PELLET_HEAT);
             // Vidrio, hielo, madera, metal...: su propio sonido; roca: "tac"
             if (!(mat > 0 && playBreak(element, cx, cy, 0.7))) {
                 sound.play('pellet_hit', { x: cx, y: cy, pitch: 0.9 + Math.random() * 0.25 });
@@ -588,6 +626,34 @@ export class Weapon {
                 d.vx *= slow;
                 d.vy *= slow;
                 g.circle(d.x, d.y, d.size * (1.6 - f * 0.6)).fill({ color: d.color, alpha: 0.22 * f });
+            } else if (d.kind === 'ember') {
+                // Brasa: frena por el aire, cae un poco y se apaga
+                // (amarillo -> naranja -> rojo -> ceniza)
+                const slow = Math.pow(0.12, dt);
+                d.vx *= slow;
+                d.vy = d.vy * slow + 220 * dt;
+                d.x += d.vx * dt;
+                d.y += d.vy * dt;
+                if (terrain.getLoadedCell(Math.floor(d.x / CELL_SIZE), Math.floor(d.y / CELL_SIZE)) !== 0) {
+                    d.vx = 0;
+                    d.vy = 0;
+                    d.life = Math.min(d.life, 0.12);
+                }
+                const color = fireColor(f);
+                g.circle(d.x, d.y, d.size * 2.6).fill({ color, alpha: 0.16 * f });
+                g.circle(d.x, d.y, d.size * (0.55 + f * 0.6)).fill({ color, alpha: Math.min(1, f * 1.8) });
+            } else if (d.kind === 'flame') {
+                // Lengua de fuego: frena rápido, sube y se agranda
+                const slow = Math.pow(0.02, dt);
+                d.vx *= slow;
+                d.vy = d.vy * slow - 70 * dt;
+                d.x += d.vx * dt;
+                d.y += d.vy * dt;
+                const r = d.size * (1.7 - f * 0.9);
+                const color = fireColor(f);
+                g.circle(d.x, d.y, r * 1.7).fill({ color, alpha: 0.12 * f });
+                g.circle(d.x, d.y, r).fill({ color, alpha: 0.6 * f });
+                if (f > 0.55) g.circle(d.x, d.y, r * 0.45).fill({ color: 0xfff6d8, alpha: (f - 0.55) * 1.6 });
             } else {
                 g.circle(d.x, d.y, d.size * (1.5 - f)).fill({ color: d.color, alpha: 0.8 * f });
                 g.circle(d.x, d.y, d.size * 0.5).fill({ color: 0xffffff, alpha: f });
@@ -595,7 +661,7 @@ export class Weapon {
         }
 
         // Límite por si se mantiene el click mucho tiempo
-        if (list.length > 300) list.splice(0, list.length - 300);
+        if (list.length > 500) list.splice(0, list.length - 500);
     }
 
     // -----------------------------------------------------------------
@@ -744,7 +810,7 @@ export class Weapon {
                 const nx = pr.sx + pr.vx0 * t;
                 const ny = pr.sy + pr.vy0 * t + 0.5 * pr.gravity * t * t;
 
-                const enemy = this.enemies.hitTest(nx, ny, 2);
+                const enemy = this.enemies.hitTest(nx, ny, pr.type === 'pellet' ? PELLET_HIT_RADIUS : 2);
                 if (enemy) {
                     if (pr.type === 'bolt') this.enemies.bolt(enemy, pr.element, pr.vx, pr.vy);
                     else if (pr.type === 'dig') this.digHitEnemy(enemy, nx, ny, pr);
@@ -796,8 +862,9 @@ export class Weapon {
                     // El plasma se apaga en la mira con un destello chico
                     this.debris.push({ kind: 'flash', x: pr.x, y: pr.y, vx: 0, vy: 0, life: 0.08, max: 0.08, size: 3 + pr.power * 2, color: 0xffb060 });
                 } else if (pr.type === 'pellet') {
-                    // El perdigón termina en la mira: polvillo en el aire
-                    this.debris.push({ kind: 'dust', x: pr.x, y: pr.y, vx: pr.vx * 0.01, vy: pr.vy * 0.01, life: 0.3, max: 0.3, size: 2, color: 0xb0a890 });
+                    // El perdigón termina en la mira: se apaga en una
+                    // bocanada de fuego y unas brasas
+                    this.fireBurst(pr.x, pr.y, pr.vx * 0.08, pr.vy * 0.08, 3, 1);
                 }
                 done = true;
             }
@@ -832,10 +899,24 @@ export class Weapon {
                 g.moveTo(tx, ty).lineTo(pr.x, pr.y).stroke({ width: 1.6 * k, color: 0xffd27a, alpha: 0.9 });
                 g.circle(pr.x, pr.y, 2.4 * k).fill(0xfff6d0);
             } else if (pr.type === 'pellet') {
-                // Perdigón: rayita incandescente corta
+                // Perdigón de aliento de dragón: bola de fuego con estela
                 const sp = Math.hypot(pr.vx, pr.vy) || 1;
-                g.moveTo(pr.x - pr.vx / sp * 9, pr.y - pr.vy / sp * 9).lineTo(pr.x, pr.y)
-                    .stroke({ width: 1.4, color: 0xffd48a, alpha: 0.85 });
+                const ux = pr.vx / sp;
+                const uy = pr.vy / sp;
+                g.moveTo(pr.x - ux * 20, pr.y - uy * 20).lineTo(pr.x, pr.y)
+                    .stroke({ width: 4.5, color: 0xff4a10, alpha: 0.3 });
+                g.moveTo(pr.x - ux * 13, pr.y - uy * 13).lineTo(pr.x, pr.y)
+                    .stroke({ width: 2.2, color: 0xffa030, alpha: 0.9 });
+                g.circle(pr.x, pr.y, 1.8).fill(0xfff2c0);
+                // Va soltando brasas (igual a cualquier FPS)
+                if (Math.random() < dt * 45) {
+                    this.debris.push({
+                        kind: 'ember', x: pr.x - ux * 6, y: pr.y - uy * 6,
+                        vx: pr.vx * 0.04 + (Math.random() - 0.5) * 50,
+                        vy: pr.vy * 0.04 + (Math.random() - 0.5) * 50,
+                        life: 0.25 + Math.random() * 0.3, max: 0.55, size: 1.1 + Math.random() * 0.6
+                    });
+                }
             } else if (pr.type === 'bolt') {
                 const s = 3.5;
                 const c = Math.cos(pr.spin) * s;
@@ -1017,8 +1098,14 @@ export class Weapon {
         p.vx -= Math.cos(p.aimAngle) * 140;
         if (Math.sin(p.aimAngle) > 0.5) p.vy -= Math.sin(p.aimAngle) * 120; // tiro hacia abajo: empuja hacia arriba
 
-        // Estampido (sonds/shotgun.mp3)
-        sound.play('gun_shotgun', { pitch: 0.97 + Math.random() * 0.05 });
+        // Aliento de dragón: llamarada en abanico desde la boca del arma
+        this.dragonBreath(Math.atan2(oy, ox), spread);
+
+        // Estampido (sonds/shotgun.mp3) + golpe grave. En un lugar
+        // cerrado suena apagado y retumba; en pasillos o al aire, normal.
+        const room = this.enclosure();
+        sound.play('gun_shotgun', { pitch: 0.97 + Math.random() * 0.05, volume: 1.7, room });
+        sound.play('shotgun_thump', { volume: 0.9 + room * 0.5, pitch: 1 - room * 0.12 + Math.random() * 0.04, room });
 
         // Bombeo (sonds/pump.mp3) y cartucho que cae: el próximo tiro
         // recién sale cuando termina el bombeo (SHOTGUN_COOLDOWN)
@@ -1031,13 +1118,117 @@ export class Weapon {
 
     pelletHitEnemy(e, x, y, pr) {
         // silent: un solo quejido por disparo aunque peguen varios
-        this.enemies.hurt(e, PELLET_DAMAGE, { silent: (e.pelletHurtAt ?? -1) === this.shotId });
+        const first = (e.pelletHurtAt ?? -1) !== this.shotId;
+        this.enemies.hurt(e, PELLET_DAMAGE, { silent: !first });
         e.pelletHurtAt = this.shotId;
-        e.flash = Math.max(e.flash ?? 0, 0.08);
-        e.kvx += pr.vx * 0.05;
-        e.kvy += pr.vy * 0.05;
-        this.debris.push({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.06, max: 0.06, size: 4, color: 0xffd27a });
+        e.flash = Math.max(e.flash ?? 0, 0.1);
+        e.kvx += pr.vx * PELLET_KNOCKBACK;
+        e.kvy += pr.vy * PELLET_KNOCKBACK;
+        // Aliento de dragón: lo prende fuego
+        if (first) this.enemies.applyStatus(e, 'burn', PELLET_BURN);
+        this.debris.push({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.08, max: 0.08, size: 6, color: 0xffb050 });
+        this.fireBurst(x, y, pr.vx * 0.05, pr.vy * 0.05, 4, 1);
         sound.play('react_hit', { x, y, pitch: 0.95 + Math.random() * 0.2 });
+    }
+
+    // ¿Qué tan encerrado está el jugador? 0 = abierto (pasillo, caverna
+    // grande), 1 = habitación cerrada. Rayos en todas direcciones: cuenta
+    // cuántos llegan lejos sin tocar roca.
+    enclosure() {
+        const p = this.player;
+        const terrain = this.terrain;
+        const x0 = p.x;
+        const y0 = p.y - 6;
+        let open = 0;
+        let total = 0;
+        for (let k = 0; k < ROOM_RAYS; k++) {
+            const a = (k / ROOM_RAYS) * Math.PI * 2;
+            const c = Math.cos(a);
+            const s = Math.sin(a);
+            let d = 8;
+            for (; d < ROOM_OPEN_DIST; d += 6) {
+                if (terrain.getLoadedCell(Math.floor((x0 + c * d) / CELL_SIZE), Math.floor((y0 + s * d) / CELL_SIZE)) !== 0) break;
+            }
+            if (d >= ROOM_OPEN_DIST) open++;
+            total += Math.min(d, ROOM_OPEN_DIST);
+        }
+        // 0 salidas = cerrado del todo; 3 o más = abierto
+        const closed = Math.max(0, 1 - open / 3);
+        // Cuanto más chica la habitación, más retumba
+        const small = 1 - (total / ROOM_RAYS) / ROOM_OPEN_DIST;
+        return closed * Math.min(1, 0.55 + small * 0.7);
+    }
+
+    // Llamarada del cartucho de aliento de dragón: lenguas de fuego que
+    // salen en abanico, muchas brasas que vuelan lejos y un poco de humo
+    dragonBreath(angle, spread) {
+        const p = this.player;
+        const mx = p.muzzleX;
+        const my = p.muzzleY;
+        const cone = Math.max(0.3, spread * 1.25);
+
+        // Lenguas de fuego (cerca del arma)
+        for (let k = 0; k < 14; k++) {
+            const a = angle + (Math.random() - 0.5) * cone;
+            const v = 180 + Math.random() * 520;
+            const ahead = 4 + Math.random() * 10;
+            this.debris.push({
+                kind: 'flame',
+                x: mx + Math.cos(a) * ahead, y: my + Math.sin(a) * ahead,
+                vx: Math.cos(a) * v + p.vx * 0.3, vy: Math.sin(a) * v + p.vy * 0.3,
+                life: 0.22 + Math.random() * 0.22, max: 0.44,
+                size: 3.5 + Math.random() * 4.5
+            });
+        }
+
+        // Brasas (vuelan lejos y caen despacio)
+        for (let k = 0; k < 46; k++) {
+            const a = angle + (Math.random() - 0.5) * cone * 1.15;
+            const v = 260 + Math.random() * 900;
+            this.debris.push({
+                kind: 'ember',
+                x: mx + Math.cos(a) * 6, y: my + Math.sin(a) * 6,
+                vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+                life: 0.35 + Math.random() * 0.75, max: 1.1,
+                size: 0.9 + Math.random() * 1.3
+            });
+        }
+
+        // Humo
+        for (let k = 0; k < 4; k++) {
+            const a = angle + (Math.random() - 0.5) * 0.6;
+            const v = 40 + Math.random() * 90;
+            this.debris.push({
+                kind: 'dust',
+                x: mx + Math.cos(a) * 14, y: my + Math.sin(a) * 14,
+                vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20,
+                life: 0.6 + Math.random() * 0.5, max: 1.1,
+                size: 5 + Math.random() * 5, color: 0x5a524c
+            });
+        }
+
+        // Resplandor naranja fuerte delante del arma
+        this.breath = { x: mx + Math.cos(angle) * 50, y: my + Math.sin(angle) * 50, t: 0.28, max: 0.28 };
+    }
+
+    // Bocanada chica de fuego (donde pega o se apaga un perdigón)
+    fireBurst(x, y, vx, vy, embers, flames) {
+        for (let k = 0; k < flames; k++) {
+            this.debris.push({
+                kind: 'flame', x, y,
+                vx: vx + (Math.random() - 0.5) * 60, vy: vy + (Math.random() - 0.5) * 60,
+                life: 0.16 + Math.random() * 0.12, max: 0.28, size: 2.5 + Math.random() * 2
+            });
+        }
+        for (let k = 0; k < embers; k++) {
+            const a = Math.random() * Math.PI * 2;
+            const v = 40 + Math.random() * 160;
+            this.debris.push({
+                kind: 'ember', x, y,
+                vx: vx + Math.cos(a) * v, vy: vy + Math.sin(a) * v - 40,
+                life: 0.25 + Math.random() * 0.45, max: 0.7, size: 0.9 + Math.random() * 0.8
+            });
+        }
     }
 
     // Disparo del cortador que pega en una criatura
@@ -1088,9 +1279,17 @@ export class Weapon {
             out.push(this.light(this.lastImpact.x, this.lastImpact.y, 0xffb050, 0.8, 65));
         }
 
+        // Llamarada de la escopeta (aliento de dragón)
+        const b = this.breath;
+        if (b && b.t > 0) {
+            const f = b.t / b.max;
+            out.push(this.light(b.x, b.y, 0xff7a20, 0.5 + 0.6 * f, 110 + 90 * f));
+        }
+
         for (const pr of this.projectiles) {
             if (pr.type === 'grenade') out.push(this.light(pr.x, pr.y, 0xffc23d, 0.4, 34));
             else if (pr.type === 'dig') out.push(this.light(pr.x, pr.y, 0xff7a10, 0.92, 66));
+            else if (pr.type === 'pellet') out.push(this.light(pr.x, pr.y, 0xff8a30, 0.6, 42));
         }
 
         // Tope: con el click apretado mucho tiempo hay muchas balas en el

@@ -6,13 +6,15 @@
 //
 //   update()        carga los chunks que la cámara ve (+1 de margen)
 //                   y descarga los lejanos. Cada chunk cargado tiene
-//                   sprite (imagen) + cuerpo de colisiones (LiquidFun).
+//                   sprite (imagen); el cuerpo de colisiones (LiquidFun)
+//                   lo tienen solo los que tienen partículas cerca.
 //   getCell()       ¿qué material hay en una celda? (cargada o no)
 //   setCell()       cambiar el material de una celda (excavar, congelar,
 //                   colocar hielo...). Queda guardado para siempre en
 //                   this.modified, así al volver a cargar el chunk se ve
 //                   igual.
-//   syncPhysics()   rehace las colisiones de los chunks modificados.
+//   syncPhysics()   crea/suelta colisiones según dónde hay partículas
+//                   y rehace las de los chunks modificados.
 //   flushTextures() sube a la GPU las imágenes de los chunks modificados.
 //   cellTemp        temperatura de las celdas que NO están a 20 °C
 //                   (mapa disperso: solo se guardan las "interesantes").
@@ -42,9 +44,16 @@ import {
 import { getMaterial } from './worldGenerator.js';
 
 import {
-    createChunkPhysics,
-    destroyChunkPhysics
+    buildBlock,
+    clearBlock,
+    rebuildBlock,
+    blockOf,
+    refreshDebugRects as refreshChunkDebugRects,
+    destroyChunkPhysics,
+    BLOCKS_PER_CHUNK
 } from './terrainPhysics.js';
+
+import { BLOCKS_PER_SIDE } from './config.js';
 
 import { AMBIENT } from '../elements/elements.js';
 
@@ -56,6 +65,9 @@ const UNLOAD_MARGIN = 3;
 const MAX_CREATE_PER_FRAME = 2;
 // Resultado de update() cuando no se creó nada (sin crear arrays)
 const NO_CHUNKS = Object.freeze([]);
+// Pasos de física que un chunk sin partículas cerca conserva sus
+// colisiones antes de soltarlas (120 = 2 s)
+const PHYSICS_LINGER = 120;
 
 // Clave numérica de un chunk (evita crear strings en los bucles calientes).
 // Desplaza las coordenadas para que sean positivas y las "empaqueta"
@@ -63,6 +75,11 @@ const NO_CHUNKS = Object.freeze([]);
 export function chunkId(cx, cy) {
   return (cx + 32768) * 65536 + (cy + 32768);
 }
+
+// Clave numérica de un bloque de colisiones (8x8 celdas, coordenadas
+// globales de bloque): (bx, by) -> (bx + OFFSET) * SHIFT + (by + OFFSET)
+export const BLOCK_ID_SHIFT = 2097152;
+export const BLOCK_ID_OFFSET = 1048576;
 
 // Clave numérica de una celda global
 export function cellKey(cx, cy) {
@@ -303,7 +320,8 @@ export class TerrainManager {
     if (chunk) {
       setChunkCell(chunk, localX, localY, material, this.seed);
       this.textureDirtyChunks.add(chunk);
-      // Avisar que las colisiones cambiaron
+      // Avisar que las colisiones de ese bloque cambiaron
+      chunk.physicsDirtyMask = (chunk.physicsDirtyMask ?? 0) | (1 << blockOf(localX, localY));
       this.physicsDirtyChunks.add(key);
     }
 
@@ -429,7 +447,7 @@ export class TerrainManager {
       if (far) {
 
         // Eliminar el cuerpo físico
-        destroyChunkPhysics(chunk.physicsBody);
+        destroyChunkPhysics(chunk);
         this.physicsDirtyChunks.delete(key);
         this.textureDirtyChunks.delete(chunk);
         this.container.removeChild(chunk.sprite);
@@ -465,12 +483,12 @@ export class TerrainManager {
     }
   }
 
-  // Crear un chunk (datos, textura y colisiones). Devuelve su clave.
+  // Crear un chunk (datos y textura). Devuelve su clave. Las colisiones
+  // NO se crean acá: syncPhysics() las crea cuando hay partículas cerca.
   loadChunk(cx, cy) {
     const key = `${cx},${cy}`;
     const chunk = createChunk(cx, cy, this.seed, this.modified.get(key));
-    // Crear las colisiones del terreno
-    chunk.physicsBody = createChunkPhysics(chunk, cx, cy);
+    chunk.physicsBody = null;
     this.chunks.set(key, chunk);
     this.chunkIndex.set(chunkId(cx, cy), chunk);
     this.container.addChild(chunk.sprite);
@@ -488,31 +506,96 @@ export class TerrainManager {
     this.textureDirtyChunks.clear();
   }
 
-  // Se llama antes de cada world.Step() de LiquidFun: rehace las
-  // colisiones de los chunks que cambiaron desde el paso anterior.
-  syncPhysics() {
+  // Se llama antes de cada world.Step() de LiquidFun.
+  //
+  // OPTIMIZACIÓN (la más grande de LiquidFun): solo tienen colisiones
+  // los BLOQUES de 8x8 celdas (64 px) con partículas y los que están a
+  // `ring` bloques de ellos. occupied = ids de bloques con partículas
+  // (occupiedBlocks() en particles.js). En cada subpaso LiquidFun revisa
+  // todos los rectángulos del terreno dentro de la caja que encierra a
+  // TODAS las partículas: con el zoom alejado eran ~7000 rectángulos y
+  // se llevaban el 90% de world.Step.
+  // ring: LiquidFun limita a una partícula a moverse un diámetro por
+  // subpaso; main.js pasa cuántos bloques puede recorrer en un paso
+  // entero, así nunca llega a un bloque sin colisiones.
+  // Los bloques que se quedan sin partículas sueltan sus colisiones
+  // después de PHYSICS_LINGER pasos (así no se rehacen a cada rato).
+  syncPhysics(occupied, ring = 1) {
+      const step = (this.physicsStep = (this.physicsStep ?? 0) + 1);
 
-      // Actualizar solamente chunks modificados
+      // 1. Rehacer los bloques donde cambiaron celdas (solo los que
+      //    tienen colisiones; los demás se crean ya actualizados)
       for (const key of this.physicsDirtyChunks) {
-
           const chunk = this.chunks.get(key);
-
           if (!chunk) continue;
+          const mask = chunk.physicsDirtyMask;
+          chunk.physicsDirtyMask = 0;
+          if (!chunk.blockCount) continue;
+          for (let b = 0; b < BLOCKS_PER_CHUNK; b++) {
+              if (mask & (1 << b)) rebuildBlock(chunk, b);
+          }
+      }
+      this.physicsDirtyChunks.clear();
 
-          // Eliminar las colisiones anteriores
-          destroyChunkPhysics(chunk.physicsBody);
-
-          const [cx, cy] = key.split(',').map(Number);
-
-          // Crear las nuevas colisiones
-          chunk.physicsBody = createChunkPhysics(
-              chunk,
-              cx,
-              cy
-          );
+      // 2. Crear las que faltan alrededor de las partículas
+      let lastId = -1;
+      let lastChunk = null;
+      for (const id of occupied) {
+          const gbx = Math.floor(id / BLOCK_ID_SHIFT) - BLOCK_ID_OFFSET;
+          const gby = (id % BLOCK_ID_SHIFT) - BLOCK_ID_OFFSET;
+          for (let by = gby - ring; by <= gby + ring; by++) {
+              const cy = Math.floor(by / BLOCKS_PER_SIDE);
+              const ly = by - cy * BLOCKS_PER_SIDE;
+              for (let bx = gbx - ring; bx <= gbx + ring; bx++) {
+                  const cx = Math.floor(bx / BLOCKS_PER_SIDE);
+                  const cid = chunkId(cx, cy);
+                  // Casi siempre es el mismo chunk que el anterior
+                  const chunk = cid === lastId ? lastChunk : this.chunkIndex.get(cid);
+                  lastId = cid;
+                  lastChunk = chunk;
+                  if (!chunk) continue;
+                  const b = ly * BLOCKS_PER_SIDE + (bx - cx * BLOCKS_PER_SIDE);
+                  if (!chunk.blockFixtures?.[b]) buildBlock(chunk, b);
+                  chunk.blockUsed[b] = step;
+              }
+          }
       }
 
-      this.physicsDirtyChunks.clear();
+      // Depuración / A-B (consola: game.terrain.physicsEverywhere = true):
+      // colisiones en todos los chunks cargados, como antes
+      if (this.physicsEverywhere) {
+          for (const chunk of this.chunks.values()) {
+              for (let b = 0; b < BLOCKS_PER_CHUNK; b++) {
+                  if (!chunk.blockFixtures?.[b]) buildBlock(chunk, b);
+                  chunk.blockUsed[b] = step;
+              }
+          }
+      }
+
+      // 3. Soltar las que no se usan hace rato (revisado cada 30 pasos)
+      if (step % 30 === 0) {
+          for (const chunk of this.chunks.values()) {
+              if (!chunk.blockCount) continue;
+              for (let b = 0; b < BLOCKS_PER_CHUNK; b++) {
+                  if (chunk.blockFixtures[b] && step - chunk.blockUsed[b] > PHYSICS_LINGER) {
+                      clearBlock(chunk, b);
+                  }
+              }
+              if (!chunk.blockCount) destroyChunkPhysics(chunk);
+          }
+      }
+  }
+
+  // Bloques con colisiones (monitor de rendimiento)
+  get physicsCount() {
+      let n = 0;
+      for (const chunk of this.chunks.values()) n += chunk.blockCount ?? 0;
+      return n;
+  }
+
+  // Rectángulos de colisión al día para la vista "Greedy meshing" (M)
+  refreshDebugRects() {
+      for (const chunk of this.chunks.values()) if (chunk.blockFixtures) refreshChunkDebugRects(chunk);
   }
 
 
@@ -537,7 +620,7 @@ export class TerrainManager {
   // descarga todos los chunks y olvida las modificaciones.
   reset() {
     for (const chunk of this.chunks.values()) {
-      destroyChunkPhysics(chunk.physicsBody);
+      destroyChunkPhysics(chunk);
       this.container.removeChild(chunk.sprite);
       this.materialContainer.removeChild(chunk.matSprite);
       destroyChunkGraphics(chunk);

@@ -38,7 +38,7 @@ import { Container, ParticleContainer, Particle, Texture, Rectangle } from 'pixi
 import { createSoftBlur } from './metaballs.js';
 import { Box2D, METER, world } from '../physics/world.js';
 import { ELEMENTS, byId, byKey, incandescentColor } from '../elements/elements.js';
-import { CHUNK_PIXELS } from '../terrain/config.js';
+import { CHUNK_PIXELS, BLOCK_PIXELS } from '../terrain/config.js';
 
 // Radio de las partículas: 0.08 m = 8 px (igual a una celda).
 // Se puede cambiar desde el menú (Partículas -> radio físico): al
@@ -191,6 +191,42 @@ export function view(index) {
     }
 
     return v;
+}
+
+// Bloques de colisión (8x8 celdas, ver config.js) donde hay partículas
+// vivas, como ids numéricos (BLOCK_ID_* en terrainManager.js).
+// OPTIMIZACIÓN: el terreno solo crea colisiones de LiquidFun en estos
+// bloques y alrededor (terrain.syncPhysics): en cada subpaso LiquidFun
+// revisa TODOS los rectángulos del terreno que caen dentro de la caja
+// que encierra a todas las partículas, y con piletas de punta a punta
+// de la pantalla eran ~7000 rectángulos (el 90% del costo de
+// world.Step). Set reutilizado: sin basura por paso.
+const occupied = new Set();
+const BLOCK_ID_SHIFT = 2097152;
+const BLOCK_ID_OFFSET = 1048576;
+
+export function occupiedBlocks() {
+    occupied.clear();
+    const U = Box2D.HEAPU8;
+    const F = Box2D.HEAPF32;
+    const inv = METER / BLOCK_PIXELS;
+
+    for (let s = 0; s < 2; s++) {
+        const v = view(s);
+        let last = -1;
+        for (let i = 0; i < v.count; i++) {
+            if (U[v.col + i * 4] === 0) continue;
+            const bx = Math.floor(F[v.pos + i * 2] * inv);
+            const by = Math.floor(F[v.pos + i * 2 + 1] * inv);
+            const id = (bx + BLOCK_ID_OFFSET) * BLOCK_ID_SHIFT + (by + BLOCK_ID_OFFSET);
+            // Las partículas vecinas suelen estar juntas en el buffer
+            if (id !== last) {
+                occupied.add(id);
+                last = id;
+            }
+        }
+    }
+    return occupied;
 }
 
 // Destruir una partícula y marcarla (r = 0) para que nadie la lea

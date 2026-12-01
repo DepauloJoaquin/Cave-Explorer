@@ -605,6 +605,19 @@ class SoundSystem {
         let out = g;
         g.extra = [];
 
+        // Lugar cerrado (room 0..1): el estampido se oye más apagado y
+        // retumba en las paredes (reverb corta de habitación, abajo)
+        const room = Math.max(0, Math.min(1, opts.room ?? 0));
+        if (room > 0) {
+            const f = ctx.createBiquadFilter();
+            f.type = 'lowpass';
+            f.frequency.value = 16000 - room * 10500;
+            f.Q.value = 0.9;
+            out.connect(f);
+            out = f;
+            g.extra.push(f);
+        }
+
         // Lejanía: se pierden los agudos
         if (opts.lowpass) {
             const f = ctx.createBiquadFilter();
@@ -630,9 +643,18 @@ class SoundSystem {
         // reverberación (la interfaz y la música no)
         if (this.reverbOn && this.reverbSend && (bus === this.sfx || bus === this.ambientBus)) {
             const send = ctx.createGain();
-            send.gain.value = opts.reverb ?? (bus === this.ambientBus ? 0.5 : 0.22);
+            send.gain.value = (opts.reverb ?? (bus === this.ambientBus ? 0.5 : 0.22)) * (1 - room * 0.6);
             out.connect(send);
             send.connect(bus === this.ambientBus ? this.reverbAmbient : this.reverbSend);
+            g.extra.push(send);
+        }
+
+        // Retumbe de habitación cerrada
+        if (room > 0 && this.reverbOn && this.roomReverb && bus === this.sfx) {
+            const send = ctx.createGain();
+            send.gain.value = room * 0.95;
+            out.connect(send);
+            send.connect(this.roomReverb);
             g.extra.push(send);
         }
 
@@ -684,6 +706,32 @@ class SoundSystem {
         };
         this.reverbSend = make(this.sfx);
         this.reverbAmbient = make(this.ambientBus);
+
+        // Habitación cerrada: cola corta (~0.9 s), oscura y con muchos
+        // rebotes tempranos muy seguidos (paredes cerca por todos lados)
+        const rn = Math.floor(ctx.sampleRate * 0.9);
+        const room = ctx.createBuffer(2, rn, ctx.sampleRate);
+        for (let c = 0; c < 2; c++) {
+            const d = room.getChannelData(c);
+            let lp = 0;
+            for (let i = 0; i < rn; i++) {
+                const t = i / ctx.sampleRate;
+                lp = lp * 0.82 + (Math.random() * 2 - 1) * 0.18;
+                d[i] = lp * Math.exp(-t * 5.5) * 3;
+            }
+            for (const [ms, amp] of [[4, 0.8], [8, 0.65], [12, 0.55], [17, 0.45], [23, 0.4], [30, 0.32], [38, 0.25], [47, 0.2], [58, 0.15]]) {
+                const at = Math.floor(ctx.sampleRate * (ms + c * 3) / 1000);
+                if (at < rn) d[at] += amp * (((ms + c) & 1) ? -1 : 1);
+            }
+        }
+        const conv = ctx.createConvolver();
+        conv.buffer = room;
+        conv.normalize = true;
+        const level = ctx.createGain();
+        level.gain.value = 0.9;
+        conv.connect(level);
+        level.connect(this.sfx);
+        this.roomReverb = conv;
     }
 
     // Envolvente: sube en `attack` s y cae a 0 en `decay` s
@@ -1453,6 +1501,16 @@ const RECIPES = {
         play(s, d, t, p) {
             s.noise(d, t, { type: 'lowpass', freq: 3500 * p, freqEnd: 200, q: 0.7, gain: 1.1, attack: 0.002, decay: 0.45 });
             s.tone(d, t, { type: 'sine', freq: 110 * p, freqEnd: 40, gain: 0.8, attack: 0.002, decay: 0.3 });
+        }
+    },
+    // Golpe grave que se suma al estampido de la escopeta (le da peso)
+    shotgun_thump: {
+        cooldown: 0.1,
+        play(s, d, t, p) {
+            s.tone(d, t, { type: 'sine', freq: 95 * p, freqEnd: 34, gain: 0.95, attack: 0.002, decay: 0.38 });
+            s.noise(d, t, { type: 'lowpass', freq: 900 * p, freqEnd: 120, q: 0.8, gain: 0.7, attack: 0.002, decay: 0.28 });
+            // Ráfaga de fuego del cartucho (aliento de dragón)
+            s.noise(d, t + 0.01, { type: 'bandpass', freq: 1400 * p, freqEnd: 500, q: 0.6, gain: 0.35, attack: 0.02, decay: 0.45 });
         }
     },
     shotgun_pump: {

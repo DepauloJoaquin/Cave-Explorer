@@ -43,6 +43,7 @@ const SHORT = {
     'element:ore': 'Veta',
     'explosion': 'Granada',
     'shotgun': 'Escopeta',
+    'ar15': 'AR15',
     'erase': 'Desintegr.'
 };
 

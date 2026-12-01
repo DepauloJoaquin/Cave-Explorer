@@ -109,6 +109,21 @@ registerTool({
     }
 });
 
+// AR15 (lo dispara game/weapon.js): automático manteniendo el click;
+// el pincel elige la potencia de cada bala. Es un arma distinta de la
+// escopeta: no sacarlo.
+registerTool({
+    id: 'ar15',
+    name: 'AR15',
+    group: 'tools',
+    color: '#ff9a3c',
+    icon: '≡',
+    description: 'Fusil automático: balas de plasma que rompen roca. Pincel más grande = balas más potentes',
+    apply() {
+        // El disparo lo hace el arma (weapon.js -> fireDig)
+    }
+});
+
 // -------------------------------------
 // UNA HERRAMIENTA POR ELEMENTO (automático)
 // -------------------------------------

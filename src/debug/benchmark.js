@@ -532,6 +532,9 @@ export class Benchmark {
             ? `${num(c.contacts)} / ${num(c.bodyContacts)}` : undefined);
         add('Chunks cargados', c.chunks !== undefined ? num(c.chunks) : undefined);
         add('Chunks con partículas simuladas', c.zoneChunks !== undefined ? num(c.zoneChunks) : undefined);
+        add('Bloques con colisiones (LiquidFun)', c.physicsChunks !== undefined ? num(c.physicsChunks) : undefined);
+        add('Subpasos de física en uso', c.physicsIterations !== undefined
+            ? `${c.physicsIterations} · ${c.physicsStepMs.toFixed(2)} ms por paso` : undefined);
         add('Celdas térmicas (activas / procesadas)', c.thermalCells !== undefined
             ? `${num(c.thermalCells)} / ${num(c.thermalProcessed)}` : undefined);
         add('Criaturas vivas', c.enemies !== undefined ? num(c.enemies) : undefined);

@@ -48,13 +48,18 @@ export const PRESETS = {
         renderScale: 1, upscaler: 'fsr', sharpness: 0.35, dprCap: 1.5,
         rtx: true, rtxQuality: 'medio', lightRes: 0.5, maxLights: 22,
         liquidQuality: 'alto', gasBlur: true, frameGen: false, fpsCap: 0,
-        particleIterations: 0, particleZone: 1, chunkMargin: 2
+        particleIterations: 2, particleZone: 1, chunkMargin: 2
     },
+    // Física: 3 subpasos (lo que LiquidFun recomienda a 60 Hz). Con 4
+    // cada paso costaba ~9 ms con el zoom alejado en 2560x1440 y no se
+    // nota la diferencia; zona 1 = un chunk simulado fuera de pantalla.
+    // Igual, si la física se pone pesada, main.js baja los subpasos solo
+    // (gobernador de física).
     ultra: {
         renderScale: 1, upscaler: 'fsr', sharpness: 0.3, dprCap: 2,
         rtx: true, rtxQuality: 'alto', lightRes: 0.5, maxLights: 28,
         liquidQuality: 'alto', gasBlur: true, frameGen: false, fpsCap: 0,
-        particleIterations: 4, particleZone: 2, chunkMargin: 3
+        particleIterations: 3, particleZone: 1, chunkMargin: 3
     }
 };
 
@@ -64,7 +69,7 @@ export const DEFAULT_PRESET = 'minimo';
 // Versión de los valores por defecto: si cambia, a quien ya tenía la
 // configuración guardada se le aplican una vez los nuevos (DEFAULT_PATCH)
 // sin tocarle volúmenes, cámara, etc.
-const SETTINGS_VERSION = 2;
+const SETTINGS_VERSION = 3;
 
 // Pasos del trazado de rayos por calidad (más pasos = sombras más finas)
 export const RTX_STEPS = { bajo: 10, medio: 18, alto: 32 };
@@ -192,7 +197,16 @@ export function initSettings(gpu) {
         Object.assign(settings, DEFAULTS, saved);
         // Configuración vieja: aplicar una vez los nuevos valores por defecto
         if (saved.settingsVersion !== SETTINGS_VERSION) {
-            Object.assign(settings, DEFAULT_PATCH);
+            if ((saved.settingsVersion ?? 1) < 2) Object.assign(settings, DEFAULT_PATCH);
+            // Versión 3: física nueva de los presets (Ultra tenía 4
+            // subpasos y zona 2: ~27 FPS con el zoom alejado). Solo se
+            // toca la física del preset elegido; gráficos y demás quedan.
+            const preset = PRESETS[settings.preset];
+            if (preset) {
+                settings.particleIterations = preset.particleIterations;
+                settings.particleZone = preset.particleZone;
+                settings.chunkMargin = preset.chunkMargin;
+            }
             settings.gpu = gpu;
             persist();
         }

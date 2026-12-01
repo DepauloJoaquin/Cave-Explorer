@@ -53,7 +53,7 @@ import { Application, Container, Graphics } from 'pixi.js';
 import { Camera } from './core/camera.js';
 import { TerrainManager } from './terrain/terrainManager.js';
 import { Player } from './player/player.js';
-import { world, wasmFlavor } from './physics/world.js';
+import { world, wasmFlavor, Box2D } from './physics/world.js';
 import { RenderPipeline, MAT_MARGIN } from './render/pipeline.js';
 import {
   settings, detectGpu, initSettings, onSettingsChange, updateSettings,
@@ -84,9 +84,12 @@ import {
     setMaxFluidLights,
     applyParticleSettings,
     setParticleRadius,
-    PARTICLE_RADIUS
+    occupiedBlocks,
+    view as particleView,
+    PARTICLE_RADIUS,
+    RADIUS_PX
 } from './fluids/particles.js';
-import { CHUNK_PIXELS } from './terrain/config.js';
+import { CHUNK_PIXELS, BLOCK_PIXELS } from './terrain/config.js';
 
 import { setupMetaballs, setFilterResolution, setLiquidThreshold } from './fluids/metaballs.js';
 import { PoolGenerator } from './fluids/poolGenerator.js';
@@ -933,10 +936,10 @@ warpIn();
 let fakeTime = 0;
 window.game = {
   app, simulation, terrain, player, toolPanel, enemies, weapon, sound, medkits, benchmark,
-  pipeline, settings, vfx, updateSettings, torches, camera, world,
+  pipeline, settings, vfx, updateSettings, torches, camera, world, Box2D,
   // Partículas del mismo módulo que usa el juego (importarlo de nuevo
   // desde la consola crea OTRA copia de LiquidFun)
-  fluids: { spawnParticle, createWaterPool, createFluidPool, getParticleStats, clearAllParticles },
+  fluids: { spawnParticle, createWaterPool, createFluidPool, getParticleStats, clearAllParticles, view: particleView },
   resetWorld,
   setZoom,
   step(n = 1, ms = 1000 / 60) {
@@ -962,6 +965,36 @@ window.game = {
 // los frames no hacen ningún paso: solo se dibuja (con interpolación).
 const FIXED_DT = 1 / 60;
 const MAX_STEPS = 2;
+
+// GOBERNADOR DE FÍSICA: LiquidFun corre 60 veces por segundo pase lo
+// que pase, así que si un paso tarda 16 ms la física sola ya se come
+// todo el segundo y el juego cae a ~27 FPS (con 2 pasos por frame).
+// Se mide cuánto tarda cada paso (promedio móvil) y:
+//   - si pasa de PHYSICS_SLOW_MS, se baja un subpaso del solver (el
+//     costo es casi proporcional a los subpasos); si baja de
+//     PHYSICS_FAST_MS, se devuelve de a uno hasta el valor del menú.
+//   - si pasa de PHYSICS_ONE_STEP_MS, como mucho 1 paso por frame: la
+//     física va un poco más lenta en vez de que los FPS se desplomen.
+const PHYSICS_SLOW_MS = 6;
+const PHYSICS_FAST_MS = 2.5;
+const PHYSICS_ONE_STEP_MS = 9;
+const physicsLoad = { ms: 0, cut: 0, cooldown: 0, iterations: 1 };
+
+function governPhysics(stepMs, requested) {
+    const load = physicsLoad;
+    load.ms += (stepMs - load.ms) * 0.08;
+    if (load.cooldown > 0) {
+        load.cooldown--;
+        return;
+    }
+    if (load.ms > PHYSICS_SLOW_MS && requested - load.cut > 1) {
+        load.cut++;
+        load.cooldown = 30;            // medio segundo para ver el efecto
+    } else if (load.ms < PHYSICS_FAST_MS && load.cut > 0) {
+        load.cut--;
+        load.cooldown = 120;           // subir de nuevo, con calma
+    }
+}
 
 // Subiteraciones del solver de partículas que LiquidFun recomienda
 // (menú -> Partículas: "Calidad de la física", 0 = esta)
@@ -997,6 +1030,9 @@ function updateCounters() {
   counters.contacts = ps.contacts;
   counters.bodyContacts = ps.bodyContacts;
   counters.chunks = terrain.count;
+  counters.physicsChunks = terrain.physicsCount;
+  counters.physicsIterations = physicsLoad.iterations;
+  counters.physicsStepMs = physicsLoad.ms;
   counters.zoneChunks = (particleZone.cx1 - particleZone.cx0 + 1) * (particleZone.cy1 - particleZone.cy0 + 1);
   counters.thermalCells = terrain.cellTemp.size;
   counters.thermalProcessed = simulation.lastThermalCellCount ?? 0;
@@ -1043,9 +1079,13 @@ function frame(ticker) {
     accumulator += dt;
 
     let physicsSteps = 0;
-    const particleIterations = settings.particleIterations > 0
+    const requestedIterations = settings.particleIterations > 0
         ? settings.particleIterations
         : autoParticleIterations;
+    if (physicsLoad.cut > requestedIterations - 1) physicsLoad.cut = Math.max(0, requestedIterations - 1);
+    const particleIterations = requestedIterations - physicsLoad.cut;
+    physicsLoad.iterations = particleIterations;
+    const maxSteps = physicsLoad.ms > PHYSICS_ONE_STEP_MS ? 1 : MAX_STEPS;
 
     // -------------------------------------
     // FÍSICA A PASO FIJO
@@ -1056,13 +1096,17 @@ function frame(ticker) {
     // todavía más lento ("espiral de la muerte": LiquidFun pasaba de
     // 2 ms a 30 ms y el juego caía a 8 FPS). Si no alcanza, la física
     // va un poco más lenta en vez de trabar el juego.
-    while (accumulator >= FIXED_DT && physicsSteps < MAX_STEPS) {
+    while (accumulator >= FIXED_DT && physicsSteps < maxSteps) {
 
         physicsSteps++;
 
-        // Reconstrucción de colisiones del terreno
+        // Colisiones del terreno: solo alrededor de las partículas (y
+        // rehechas donde se excavó). LiquidFun no deja que una partícula
+        // se mueva más de un diámetro por subpaso: el margen (en bloques)
+        // cubre todo lo que puede recorrer en este paso.
         benchmark.measure('Colisiones del terreno', () => {
-            terrain.syncPhysics();
+            const reach = particleIterations * RADIUS_PX * 2;
+            terrain.syncPhysics(occupiedBlocks(), Math.max(1, Math.ceil(reach / BLOCK_PIXELS)));
         });
 
         // Simulación de gases
@@ -1070,6 +1114,7 @@ function frame(ticker) {
             applyGasForces(FIXED_DT);
         });
 
+        const stepStart = performance.now();
         benchmark.measure('LiquidFun', () => {
             world.Step(
                 FIXED_DT,
@@ -1078,6 +1123,7 @@ function frame(ticker) {
                 particleIterations
             );
         });
+        governPhysics(performance.now() - stepStart, requestedIterations);
 
         // Temperatura y reacciones a 30 Hz
         stepCount++;
@@ -1195,6 +1241,7 @@ function frame(ticker) {
 
     // Grilla de celdas y chunks (si están activadas)
     benchmark.measure('Depuracion', () => {
+        if (gridOverlay.showMesh) terrain.refreshDebugRects();
         gridOverlay.draw(worldLayer, mouseWorld(), terrain);
     });
 
