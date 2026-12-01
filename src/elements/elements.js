@@ -34,6 +34,8 @@
 //   light     { color, intensity } si emite luz.
 //   poolWeight  probabilidad de aparecer en las piletas naturales.
 //   flags     comportamiento de LiquidFun: 'water' | 'viscous' | 'powder'
+//   shotResponse  cuánto lo empuja una bala que lo atraviesa (1 = agua;
+//             sin valor: viscosos 0.3, polvos 0.8, gases 1.6)
 //   fromCell  probabilidad de crear una partícula cuando una celda
 //             sólida se convierte en este elemento (conserva la masa).
 //   placeable false para ocultarlo de la UI de herramientas.
@@ -175,7 +177,7 @@ define({
 
 define({
     id: 22, key: 'lava', name: 'Lava', state: 'liquid',
-    color: 0xff5a1f, flags: 'viscous', poolWeight: 20,
+    color: 0xff5a1f, flags: 'viscous', poolWeight: 20, shotResponse: 0.22,
     temp: 1150, cap: 2.5, cond: 0.6, ambient: 0.006,
     incandescent: true,
     light: { color: 0xff5a1f, intensity: 1 },
@@ -192,14 +194,14 @@ define({
 
 define({
     id: 24, key: 'oil', name: 'Petróleo', state: 'liquid',
-    color: 0x8b6914, flags: 'viscous', poolWeight: 15,
+    color: 0x8b6914, flags: 'viscous', poolWeight: 15, shotResponse: 0.55,
     cap: 1.8, cond: 0.2, floats: 1.3,
     above: { temp: 260, to: 'fire', latent: 20, extra: [{ to: 'smoke', chance: 0.4 }] }
 });
 
 define({
     id: 25, key: 'molten_iron', name: 'Hierro fundido', state: 'liquid',
-    color: 0xffb347, flags: 'viscous',
+    color: 0xffb347, flags: 'viscous', shotResponse: 0.28,
     temp: 1650, cap: 3.5, cond: 1, ambient: 0.02,
     incandescent: true,
     light: { color: 0xffa040, intensity: 1 },
@@ -208,7 +210,7 @@ define({
 
 define({
     id: 26, key: 'molten_glass', name: 'Vidrio fundido', state: 'liquid',
-    color: 0xffd27a, flags: 'viscous',
+    color: 0xffd27a, flags: 'viscous', shotResponse: 0.18,
     temp: 1500, cap: 2, cond: 0.4, ambient: 0.02,
     incandescent: true,
     light: { color: 0xffc860, intensity: 0.9 },

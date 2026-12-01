@@ -60,6 +60,14 @@ export function createChunk(chunkX, chunkY, seed, modifications = null) {
   const ctx = canvas.getContext('2d', { alpha: true });
   const image = ctx.createImageData(CHUNK_CELLS, CHUNK_CELLS);
   const materials = new Uint8Array(CHUNK_CELLS * CHUNK_CELLS);
+
+  // Mapa de materiales para el shader de materiales (pipeline.js):
+  // un píxel por celda, R = id del material, A = 255 si es sólido
+  const matCanvas = document.createElement('canvas');
+  matCanvas.width = CHUNK_CELLS;
+  matCanvas.height = CHUNK_CELLS;
+  const matCtx = matCanvas.getContext('2d', { alpha: true });
+  const matImage = matCtx.createImageData(CHUNK_CELLS, CHUNK_CELLS);
   for (let y = 0; y < CHUNK_CELLS; y++) {
     for (let x = 0; x < CHUNK_CELLS; x++) {
       // Coordenadas globales de la celda (en celdas, no en píxeles)
@@ -74,6 +82,8 @@ export function createChunk(chunkX, chunkY, seed, modifications = null) {
       const type = modified ?? getMaterial(gx, gy, seed);
       materials[idx] = type;
       if (type === MATERIAL.EMPTY) continue;
+      matImage.data[idx * 4] = type;
+      matImage.data[idx * 4 + 3] = 255;
       const [r, g, b, a] = cellColor(type, gx, gy, seed);
       image.data[idx * 4] = r;
       image.data[idx * 4 + 1] = g;
@@ -93,7 +103,27 @@ export function createChunk(chunkX, chunkY, seed, modifications = null) {
   sprite.position.set(chunkX * CHUNK_PIXELS, chunkY * CHUNK_PIXELS);
   sprite.scale.set(CELL_SIZE);
   sprite.eventMode = 'none'; // no recibe clics (los maneja el canvas)
-  return { sprite, texture, materials, canvas, ctx, image, chunkX, chunkY };
+
+  matCtx.putImageData(matImage, 0, 0);
+  const matTexture = Texture.from(matCanvas);
+  matTexture.source.scaleMode = 'nearest';
+  const matSprite = new Sprite(matTexture);
+  matSprite.position.copyFrom(sprite.position);
+  matSprite.scale.set(CELL_SIZE);
+  matSprite.eventMode = 'none';
+
+  return {
+    sprite, texture, materials, canvas, ctx, image, chunkX, chunkY,
+    matSprite, matTexture, matCtx, matImage, matDirty: false
+  };
+}
+
+// Liberar las texturas y sprites del chunk
+export function destroyChunkGraphics(chunk) {
+  chunk.sprite.destroy();
+  chunk.texture.destroy(true);
+  chunk.matSprite.destroy();
+  chunk.matTexture.destroy(true);
 }
 
 // Cambiar el material de una celda del chunk (no sube la textura:
@@ -123,6 +153,11 @@ export function setChunkCell(chunk, localX, localY, material, seed) {
   chunk.image.data[pixel + 1] = g;
   chunk.image.data[pixel + 2] = b;
   chunk.image.data[pixel + 3] = a;
+
+  const md = chunk.matImage.data;
+  md[pixel] = material;
+  md[pixel + 3] = material === MATERIAL.EMPTY ? 0 : 255;
+  chunk.matDirty = true;
 
   return true;
 }
@@ -162,4 +197,10 @@ export function tintChunkCell(chunk, localX, localY, temperature, seed) {
 export function flushChunkTexture(chunk) {
   chunk.ctx.putImageData(chunk.image, 0, 0);
   chunk.texture.source.update();
+  // El mapa de materiales solo cambia si cambió una celda (no con el calor)
+  if (chunk.matDirty) {
+    chunk.matDirty = false;
+    chunk.matCtx.putImageData(chunk.matImage, 0, 0);
+    chunk.matTexture.source.update();
+  }
 }

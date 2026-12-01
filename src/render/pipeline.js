@@ -30,8 +30,11 @@
 
 import { Container, Geometry, Mesh, Shader, RenderTexture, Matrix } from 'pixi.js';
 import { settings, RTX_STEPS } from '../core/settings.js';
+import { updateLiquidFrame } from '../fluids/metaballs.js';
 
-const MAX_LIGHTS = 32;
+const MAX_LIGHTS = 48;
+// Margen del mapa de materiales alrededor de la pantalla (px CSS)
+export const MAT_MARGIN = 128;
 
 // ---------------------------------------------------------------------
 // SHADERS
@@ -155,8 +158,161 @@ uniform float uGlow;        // brillo de color de las luces
 uniform float uFog;         // RTX: luz dispersada en el aire
 uniform float uAO;          // RTX: oclusión ambiental
 
+// Shader de materiales del terreno
+uniform sampler2D uMat;     // R = id del material, A = sólido (matRT)
+uniform vec4 uWorld;        // origen del mundo en pantalla (px), zoom, tiempo (s)
+uniform vec2 uScreenPx;     // tamaño de pantalla (px CSS)
+uniform vec4 uMatView;      // encuadre de matRT: origen del mundo (px), zoom
+uniform vec2 uMatSize;      // tamaño de matRT (px CSS, pantalla + 2 márgenes)
+uniform float uMatFx;       // 1 = activado
+
 const vec3 BG = vec3(8.0, 13.0, 23.0) / 255.0;
 const vec3 DARK = vec3(3.0, 7.0, 16.0) / 255.0;
+
+// ---------------------------------------------------------------------
+// MATERIALES: cada celda del terreno mide 8x8 px del mundo. Se calcula
+// en qué celda cae el píxel (coordenadas del MUNDO, así el dibujo queda
+// pegado a la roca al moverse la cámara), su material y si sus vecinas
+// son aire (borde = superficie). La luz que le llega sale de uLight y
+// su dirección del gradiente de uLight: los brillos se mueven con las
+// linternas, antorchas y explosiones.
+// ---------------------------------------------------------------------
+
+float h12(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+// Material de la celda (0 = aire). Se lee en el CENTRO de la celda.
+// matRT tiene su propio encuadre (uMatView: origen, zoom; uMatSize):
+// se dibuja con margen y no se rehace en cada frame (ver pipeline.js)
+vec2 matUV(vec2 cell) {
+    return ((cell + 0.5) * 8.0 * uMatView.z + uMatView.xy) / uMatSize;
+}
+
+float matAt(vec2 cell) {
+    vec4 m = texture(uMat, matUV(cell));
+    return m.a > 0.5 ? floor(m.r * 255.0 + 0.5) : 0.0;
+}
+
+float solidAt(vec2 cell) {
+    return step(0.5, texture(uMat, matUV(cell)).a);
+}
+
+// lit: color ya iluminado; L: luz; mask: cuánta luz llega (0..1)
+vec3 materialFx(vec3 lit, vec3 base, vec2 uv, vec4 L, float mask) {
+    vec2 wp = (uv * uScreenPx - uWorld.xy) / uWorld.z;   // px del mundo
+    vec2 cell = floor(wp / 8.0);
+    vec2 f = fract(wp / 8.0);
+    float id = matAt(cell);
+    if (id < 0.5) return lit;
+
+    float t = uWorld.w;
+    float hc = h12(cell);                 // azar fijo por celda
+    float hp = h12(floor(wp));            // azar fijo por píxel del mundo
+
+    // Vecinas: superficie hacia el aire y "normal" (apunta al aire)
+    float sl = solidAt(cell + vec2(-1.0, 0.0));
+    float sr = solidAt(cell + vec2(1.0, 0.0));
+    float su = solidAt(cell + vec2(0.0, -1.0));
+    float sd = solidAt(cell + vec2(0.0, 1.0));
+    vec2 n = vec2(sl - sr, su - sd);
+    float nl = length(n);
+    n = nl > 0.0 ? n / nl : vec2(0.0);
+
+    // Bisel: píxeles pegados a un borde que da al aire
+    float w = 0.3;
+    float edge = max(
+        max((1.0 - sl) * (1.0 - smoothstep(0.0, w, f.x)), (1.0 - sr) * (1.0 - smoothstep(0.0, w, 1.0 - f.x))),
+        max((1.0 - su) * (1.0 - smoothstep(0.0, w, f.y)), (1.0 - sd) * (1.0 - smoothstep(0.0, w, 1.0 - f.y))));
+
+    // Dirección hacia la luz: hacia donde crece uLight. OPTIMIZACIÓN: son
+    // 4 lecturas de textura; solo se hacen donde se usan (materiales
+    // brillantes o bordes) y si llega luz. La roca interior (la mayor
+    // parte de la pantalla) se las saltea.
+    bool shiny = id == 3.0 || id == 4.0 || id == 5.0 || id == 7.0 || id == 8.0 || id == 10.0 || id == 11.0;
+    vec2 ld = vec2(0.0, -1.0);
+    if ((shiny || edge > 0.0) && mask > 0.02) {
+        vec2 o = vec2(10.0) / uScreenPx;
+        vec2 g = vec2(texture(uLight, uv + vec2(o.x, 0.0)).a - texture(uLight, uv - vec2(o.x, 0.0)).a,
+                      texture(uLight, uv + vec2(0.0, o.y)).a - texture(uLight, uv - vec2(0.0, o.y)).a);
+        float gLen = length(g);
+        if (gLen > 1e-4) ld = g / gLen;
+    }
+    float facing = nl > 0.0 ? max(0.0, dot(n, ld)) : 0.0;
+
+    vec3 lc = clamp(L.rgb * 2.5 + 0.25, 0.0, 1.0);     // color de la luz
+    float lightAmt = mask;
+
+    // Grano fino de 1 px del mundo (todas las rocas ganan textura)
+    lit *= 0.93 + 0.14 * hp;
+
+    // Bisel iluminado del lado de la luz, sombreado del otro
+    float bevel = edge * (facing * 0.55 - (nl > 0.0 ? 0.12 : 0.0));
+
+    if (id == 1.0 || id == 2.0 || id == 6.0) {
+        // Roca, granito, basalto: relieve
+        lit += base * bevel * lightAmt * 0.8;
+        if (id == 6.0) lit *= 0.95 + 0.1 * step(0.82, h12(floor(wp / 2.0)));   // poros
+    } else if (id == 3.0) {
+        // Veta de hierro: relieve + motas metálicas que destellan
+        lit += base * bevel * lightAmt * 0.8;
+        float speck = step(0.9, h12(floor(wp / 2.0)));
+        float tw = 0.5 + 0.5 * sin(t * 3.0 + hp * 40.0);
+        lit += vec3(1.0, 0.86, 0.7) * speck * tw * (0.06 + 0.7 * lightAmt);
+    } else if (id == 4.0) {
+        // Cuarzo: facetas, brillo de borde y destellos
+        float facet = (f.x + f.y < 1.0) == (hc > 0.5) ? 1.08 : 0.9;
+        lit *= facet;
+        lit += lc * edge * (0.15 + facing) * lightAmt * 0.9;
+        vec2 sp = vec2(h12(cell + 7.1), h12(cell + 3.3)) * 0.6 + 0.2;
+        float d = length(f - sp);
+        float star = pow(max(0.0, sin(t * 2.2 + hc * 50.0)), 24.0) * smoothstep(0.22, 0.0, d);
+        lit += vec3(1.0) * star * (0.35 + lightAmt);
+        lit += vec3(0.75, 0.65, 1.0) * 0.05;
+    } else if (id == 5.0 || id == 11.0) {
+        // Hielo y hielo seco: escarcha, vetas claras y reflejo de la luz
+        float streak = smoothstep(0.92, 1.0, sin((wp.x - wp.y) * 0.22 + dot(ld, vec2(1.0)) * 1.5));
+        lit += lc * streak * (0.06 + 0.45 * lightAmt);
+        lit += lc * edge * (0.1 + facing) * lightAmt * 0.7;
+        lit = mix(lit, lit * vec3(0.9, 1.0, 1.12), 0.5);
+        if (id == 11.0) {
+            // Hielo seco: vapor frío que se mueve sobre la superficie
+            float fog = 0.5 + 0.5 * sin(wp.x * 0.09 + t * 1.3) * sin(wp.y * 0.11 - t * 0.9);
+            lit += vec3(0.75, 0.85, 0.95) * fog * 0.07;
+        }
+    } else if (id == 7.0) {
+        // Obsidiana: vidrio volcánico muy brillante
+        lit += base * bevel * lightAmt * 0.5;
+        lit += vec3(0.85, 0.75, 1.0) * pow(facing, 3.0) * edge * lightAmt * 1.3;
+        float sheen = smoothstep(0.95, 1.0, sin((wp.x + wp.y * 0.5) * 0.12 + dot(ld, vec2(1.0, 0.5)) * 2.0));
+        lit += vec3(0.7, 0.6, 0.95) * sheen * (0.04 + 0.4 * lightAmt);
+    } else if (id == 8.0) {
+        // Vidrio: algo transparente, reflejos en diagonal que corren con
+        // la luz y borde brillante
+        lit = mix(lit, DARK + lit * vec3(0.7, 0.85, 1.0), 0.25);
+        float k = (wp.x + wp.y) * 0.25 + dot(ld, vec2(1.0)) * 2.0;
+        float s1 = smoothstep(0.93, 1.0, sin(k));
+        float s2 = smoothstep(0.97, 1.0, sin(k * 1.9 + 1.7));
+        lit += lc * (s1 + 0.6 * s2) * (0.08 + 0.6 * lightAmt);
+        lit += lc * edge * (0.2 + facing) * lightAmt;
+    } else if (id == 9.0) {
+        // Madera: vetas
+        float grain = sin(wp.y * 1.1 + sin(wp.x * 0.12 + hc * 6.0) * 2.2);
+        lit *= 0.9 + 0.12 * grain;
+        lit *= 1.0 - 0.18 * step(0.94, h12(vec2(floor(wp.x / 3.0), cell.y)));
+        lit += base * bevel * lightAmt * 0.6;
+    } else if (id == 10.0) {
+        // Hierro: metal cepillado con brillo especular fuerte
+        float brush = h12(vec2(floor(wp.x / 6.0), floor(wp.y)));
+        lit *= 0.9 + 0.2 * brush;
+        lit += lc * pow(facing, 2.0) * (edge + 0.2) * lightAmt * 1.2;
+        float band = smoothstep(0.9, 1.0, sin(dot(wp, ld) * 0.08 + t * 0.4));
+        lit += lc * band * lightAmt * 0.18;
+    }
+    return lit;
+}
 
 vec4 sampleScene(vec2 uv) {
     if (uNearest > 0.5) {
@@ -196,6 +352,8 @@ void main() {
 
     vec3 lit = base * (1.0 - dark) + DARK * dark;
     lit += L.rgb * uGlow;
+
+    if (uMatFx > 0.5 && scene.a > 0.5) lit = materialFx(lit, base, uv, L, mask);
 
     if (uAO > 0.0 || uFog > 0.0) {
         float self = texture(uOcc, uv).a;
@@ -310,15 +468,18 @@ function quadGeometry() {
 }
 
 export class RenderPipeline {
-    constructor(app, { worldLayer, occluders }) {
+    constructor(app, { worldLayer, occluders, materials = null }) {
         this.app = app;
         this.renderer = app.renderer;
         this.worldLayer = worldLayer;
         this.occluders = occluders;
+        this.materials = materials;
 
         this.sceneRT = RenderTexture.create({ width: 16, height: 16, scaleMode: 'linear' });
         this.occRT = RenderTexture.create({ width: 16, height: 16, scaleMode: 'linear' });
         this.lightRT = RenderTexture.create({ width: 16, height: 16, scaleMode: 'linear' });
+        // Mapa de materiales del terreno en pantalla (shader de materiales)
+        this.matRT = RenderTexture.create({ width: 16, height: 16, scaleMode: 'nearest' });
 
         this.worldMatrix = new Matrix();
 
@@ -401,7 +562,12 @@ export class RenderPipeline {
             uDarkness: { value: 0.82, type: 'f32' },
             uGlow: { value: 0.16, type: 'f32' },
             uFog: { value: 0, type: 'f32' },
-            uAO: { value: 0, type: 'f32' }
+            uAO: { value: 0, type: 'f32' },
+            uWorld: { value: new Float32Array([0, 0, 1, 0]), type: 'vec4<f32>' },
+            uScreenPx: { value: new Float32Array([1, 1]), type: 'vec2<f32>' },
+            uMatView: { value: new Float32Array([0, 0, 1, 0]), type: 'vec4<f32>' },
+            uMatSize: { value: new Float32Array([1, 1]), type: 'vec2<f32>' },
+            uMatFx: { value: 0, type: 'f32' }
         };
 
         this.compositeShader = Shader.from({
@@ -410,6 +576,7 @@ export class RenderPipeline {
                 uScene: this.sceneRT.source,
                 uLight: this.lightRT.source,
                 uOcc: this.occRT.source,
+                uMat: this.matRT.source,
                 compositeUniforms: this.compositeUniforms
             }
         });
@@ -487,6 +654,16 @@ export class RenderPipeline {
         const lightRes = Math.max(0.15, Math.min(1, settings.lightRes)) * Math.min(out, 1);
         this.occRT.resize(w, h, lightRes);
         this.lightRT.resize(w, h, lightRes);
+        // Mitad de resolución alcanza: se lee una vez por celda (en su
+        // centro) y una celda mide >= 2 texels hasta con zoom 0.5
+        // Con MAT_MARGIN px de más por lado: así no hay que rehacerlo en
+        // cada frame, solo cuando la cámara se corre más que eso
+        const mw = w + 2 * MAT_MARGIN;
+        const mh = h + 2 * MAT_MARGIN;
+        this.matRT.resize(mw, mh, Math.max(0.5, out * 0.5));
+        this.cu.uScreenPx.set([w, h]);
+        this.cu.uMatSize.set([mw, mh]);
+        this.matValid = false;
 
         // Cuadrado de salida del tamaño de la pantalla
         const pos = this.output.geometry.getBuffer('aPosition');
@@ -521,6 +698,9 @@ export class RenderPipeline {
         cu.uSharp = nearest ? 0 : settings.sharpness;
         cu.uFog = settings.rtx ? 0.06 : 0;
         cu.uAO = settings.rtx ? 1 : 0;
+        cu.uMatFx = this.materials && settings.materialFx !== false ? 1 : 0;
+        // Brillo (menú): 0 = muy oscuro (0.86), 0.5 = normal (0.71), 1 = claro (0.56)
+        cu.uDarkness = 0.86 - 0.3 * (settings.brightness ?? 0.5);
         this.lu.uSteps = settings.rtx ? RTX_STEPS[settings.rtxQuality] ?? 18 : 0;
         this.sceneRT.source.scaleMode = nearest ? 'nearest' : 'linear';
         this.historyValid = false;
@@ -549,10 +729,19 @@ export class RenderPipeline {
     // RENDER DE CADA FRAME (antes de que Pixi dibuje la pantalla)
     // -----------------------------------------------------------------
 
+    // Medir una etapa del render en el benchmark (si está conectado)
+    measure(name, fn) {
+        if (this.bench) this.bench.measure(name, fn);
+        else fn();
+    }
+
     // lights: [{ x, y, radius, color, intensity }] en coordenadas del MUNDO
-    render(lights) {
+    // extra: luces que no cuentan para el límite del menú (antorchas)
+    render(lights, extra = 0) {
         const wl = this.worldLayer;
         const cu = this.cu;
+        // Zoom de la cámara: el mundo se dibuja escalado
+        const z = wl.scale.x;
 
         if (this.generated) {
             // Re-proyección: correr la última imagen lo que se movió el mundo
@@ -565,6 +754,12 @@ export class RenderPipeline {
         cu.uOffset[1] = 0;
         this.realX = wl.x;
         this.realY = wl.y;
+
+        // Cambió el zoom: el historial del escalado temporal ya no coincide
+        if (z !== this.lastZoom) {
+            this.lastZoom = z;
+            this.historyValid = false;
+        }
 
         const r = this.renderer;
         const temporal = this.temporal;
@@ -579,19 +774,56 @@ export class RenderPipeline {
             jx = j[0] * texel;
             jy = j[1] * texel;
         }
-        m.identity().translate(wl.x + jx, wl.y + jy);
-        r.render({ container: wl, target: this.sceneRT, clear: true, clearColor: [0, 0, 0, 0], transform: m });
+        m.identity().scale(z, z).translate(wl.x + jx, wl.y + jy);
+        // Líquidos pixel art: animación y pixelado pegado al mundo
+        updateLiquidFrame(performance.now() / 1000, wl.x + jx, wl.y + jy, z);
+        this.measure('Render: escena', () => {
+            r.render({ container: wl, target: this.sceneRT, clear: true, clearColor: [0, 0, 0, 0], transform: m });
+        });
 
-        if (temporal) this.resolveTemporal(jx, jy);
+        if (temporal) this.measure('Render: FSR temporal', () => this.resolveTemporal(jx, jy));
         else this.useScene(this.sceneRT);
 
         // 2. Oclusión: solo el terreno (sin jitter)
-        m.identity().translate(wl.x, wl.y);
-        r.render({ container: this.occluders, target: this.occRT, clear: true, clearColor: [0, 0, 0, 0], transform: m });
+        this.measure('Render: oclusion', () => {
+            m.identity().scale(z, z).translate(wl.x, wl.y);
+            r.render({ container: this.occluders, target: this.occRT, clear: true, clearColor: [0, 0, 0, 0], transform: m });
+        });
 
-        // 3. Luces
-        this.fillLights(lights, wl.x, wl.y);
-        r.render({ container: this.lightLayer, target: this.lightRT, clear: true, clearColor: [0, 0, 0, 0] });
+        // 2b. Mapa de materiales. OPTIMIZACIÓN: se dibuja con margen y se
+        //     reutiliza mientras la cámara no se corra más de medio margen,
+        //     no cambie el zoom y no cambie el terreno (materialVersion).
+        //     Antes era una pasada más en CADA frame (~0,13 ms de CPU).
+        if (cu.uMatFx > 0.5) {
+            const ver = this.materialVersion?.() ?? 0;
+            const mv = cu.uMatView;
+            const half = MAT_MARGIN / 2;
+            if (!this.matValid || ver !== this.matVersion || z !== mv[2] ||
+                Math.abs(wl.x + MAT_MARGIN - mv[0]) > half || Math.abs(wl.y + MAT_MARGIN - mv[1]) > half) {
+                this.matValid = true;
+                this.matVersion = ver;
+                mv[0] = wl.x + MAT_MARGIN;
+                mv[1] = wl.y + MAT_MARGIN;
+                mv[2] = z;
+                this.measure('Render: materiales', () => {
+                    m.identity().scale(z, z).translate(mv[0], mv[1]);
+                    r.render({ container: this.materials, target: this.matRT, clear: true, clearColor: [0, 0, 0, 0], transform: m });
+                });
+            }
+        }
+        cu.uWorld[0] = wl.x;
+        cu.uWorld[1] = wl.y;
+        cu.uWorld[2] = z;
+        cu.uWorld[3] = (performance.now() / 1000) % 1000;
+
+        // 3. Luces (los rayos de RTX se miden en px de pantalla: con
+        //    zoom la roca "mide" más px, se ajusta para que se vea igual)
+        this.measure('Render: luces', () => {
+            this.lu.uPen = 14 * z;
+            this.lu.uDensity = 0.28 / z;
+            this.fillLights(lights, wl.x, wl.y, extra, z);
+            r.render({ container: this.lightLayer, target: this.lightRT, clear: true, clearColor: [0, 0, 0, 0] });
+        });
     }
 
     // Juntar el frame nuevo con el historial (escalado temporal)
@@ -619,10 +851,10 @@ export class RenderPipeline {
         this.useScene(write);
     }
 
-    fillLights(lights, ox, oy) {
+    fillLights(lights, ox, oy, extra = 0, zoom = 1) {
         const w = this.width;
         const h = this.height;
-        const max = Math.min(MAX_LIGHTS, settings.maxLights + 1);
+        const max = Math.min(MAX_LIGHTS, settings.maxLights + 1 + extra);
         const P = this.lPos;
         const C = this.lCenter;
         const A = this.lParams;
@@ -631,9 +863,9 @@ export class RenderPipeline {
 
         for (let k = 0; k < lights.length && n < max; k++) {
             const l = lights[k];
-            const x = l.x + ox;
-            const y = l.y + oy;
-            const rad = l.radius;
+            const x = l.x * zoom + ox;
+            const y = l.y * zoom + oy;
+            const rad = l.radius * zoom;
             if (x < -rad || y < -rad || x > w + rad || y > h + rad) continue;
 
             const v = n * 4;

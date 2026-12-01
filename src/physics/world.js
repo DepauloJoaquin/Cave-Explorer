@@ -22,11 +22,31 @@
 
 import Box2DFactory from 'liquidfun-wasm';
 import wasmUrl from 'liquidfun-wasm/dist/es/Box2D.wasm?url';
+import wasmSimdUrl from 'liquidfun-wasm/dist/es/Box2D.simd.wasm?url';
 
 // Inicializamos LiquidFun. locateFile le dice dónde está el .wasm
 // (Vite le da una URL propia al importarlo con ?url).
-const Box2D = await Box2DFactory({
+//
+// RENDIMIENTO: liquidfun-wasm trae dos versiones del motor. Si el
+// navegador soporta SIMD (todos los actuales) carga Box2D.simd.js, que
+// pide "Box2D.simd.wasm". Antes acá se devolvía SIEMPRE Box2D.wasm, así
+// que se corría el motor SIN SIMD (más lento) con el código de la
+// versión SIMD. Ahora cada uno recibe su propio .wasm.
+//
+// Para comparar (A/B) se puede forzar la versión vieja con ?wasm=normal
+let wasmFlavor = 'normal';
+const forceNormal = new URLSearchParams(window.location.search).get('wasm') === 'normal';
+const factory = forceNormal
+    ? (await import('liquidfun-wasm/dist/es/Box2D.js')).default
+    : Box2DFactory;
+
+const Box2D = await factory({
     locateFile: (path) => {
+        if (path.endsWith('.simd.wasm')) {
+            wasmFlavor = 'simd';
+            return wasmSimdUrl;
+        }
+
         if (path.endsWith('.wasm')) {
             return wasmUrl;
         }
@@ -34,6 +54,8 @@ const Box2D = await Box2DFactory({
         return path;
     }
 });
+
+console.info(`LiquidFun: motor ${wasmFlavor === 'simd' ? 'SIMD' : 'sin SIMD'}`);
 
 // Escala entre píxeles y metros
 const METER = 100;
@@ -50,5 +72,6 @@ const world = new Box2D.b2World(gravity);
 export {
     Box2D,
     METER,
-    world
+    world,
+    wasmFlavor
 };

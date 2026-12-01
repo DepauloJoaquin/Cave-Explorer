@@ -35,7 +35,8 @@ import {
   createChunk,
   setChunkCell,
   tintChunkCell,
-  flushChunkTexture
+  flushChunkTexture,
+  destroyChunkGraphics
 } from './chunk.js';
 
 import { getMaterial } from './worldGenerator.js';
@@ -51,6 +52,10 @@ import { AMBIENT } from '../elements/elements.js';
 const LOAD_MARGIN = 2;
 // Se descargan recién cuando quedan más lejos que esto
 const UNLOAD_MARGIN = 3;
+// Chunks del margen exterior que se crean como máximo por frame
+const MAX_CREATE_PER_FRAME = 2;
+// Resultado de update() cuando no se creó nada (sin crear arrays)
+const NO_CHUNKS = Object.freeze([]);
 
 // Clave numérica de un chunk (evita crear strings en los bucles calientes).
 // Desplaza las coordenadas para que sean positivas y las "empaqueta"
@@ -138,6 +143,12 @@ export class TerrainManager {
   constructor(seed) {
     this.seed = seed;
     this.container = new Container();
+    // Mapas de materiales de los chunks (no se ve: lo dibuja el pipeline
+    // aparte para el shader de materiales)
+    this.materialContainer = new Container();
+    // Sube cada vez que cambia lo que muestra materialContainer (el
+    // pipeline rehace su mapa de materiales solo entonces)
+    this.materialVersion = 0;
 
     this.chunks = new Map();      // "cx,cy" -> chunk
     this.chunkIndex = new Map();  // chunkId -> chunk
@@ -349,56 +360,64 @@ export class TerrainManager {
   // Carga/descarga de chunks según la cámara ("streaming" del mundo).
   // Devuelve las claves de los chunks recién creados (main.js las usa
   // para generar las piletas una sola vez).
-  update(centerX, centerY, screenWidth, screenHeight) {
-    // Chunks extra alrededor de la pantalla, para que nunca se vea
-    // aparecer el terreno ni las partículas (aunque caigas o te muevas
-    // rápido): se cargan LOAD_MARGIN chunks más allá de cada borde y se
-    // descargan recién al pasar UNLOAD_MARGIN (así no se cargan y
-    // descargan una y otra vez justo en el límite).
-    const margin = LOAD_MARGIN;
+  //
+  // viewWidth/viewHeight: lo que se ve, en px del MUNDO (con zoom 2 es la
+  // mitad de la pantalla: se cargan muchos menos chunks).
+  // margin: chunks extra alrededor de la vista (menú -> Cámara).
+  //
+  // OPTIMIZACIONES:
+  //   - Si la vista sigue en los mismos chunks y no falta crear ninguno,
+  //     no hace nada (antes armaba ~100 strings y un Set en CADA frame:
+  //     a 240 FPS eran 24.000 strings por segundo para el recolector).
+  //   - Los chunks visibles (+1) se crean enseguida; los del margen
+  //     exterior se reparten de a MAX_CREATE_PER_FRAME por frame, los
+  //     más cercanos primero. Antes al cruzar un borde se creaban 8-10
+  //     chunks (textura + colisiones) en el mismo frame: un tirón.
+  update(centerX, centerY, viewWidth, viewHeight, margin = LOAD_MARGIN) {
+    const vx0 = Math.floor((centerX - viewWidth / 2) / CHUNK_PIXELS);
+    const vx1 = Math.floor((centerX + viewWidth / 2) / CHUNK_PIXELS);
+    const vy0 = Math.floor((centerY - viewHeight / 2) / CHUNK_PIXELS);
+    const vy1 = Math.floor((centerY + viewHeight / 2) / CHUNK_PIXELS);
+
+    const left = vx0 - margin;
+    const right = vx1 + margin;
+    const top = vy0 - margin;
+    const bottom = vy1 + margin;
+
+    if (left === this.lastLeft && right === this.lastRight &&
+        top === this.lastTop && bottom === this.lastBottom && !this.pendingChunks) {
+      return NO_CHUNKS;
+    }
+    this.lastLeft = left;
+    this.lastRight = right;
+    this.lastTop = top;
+    this.lastBottom = bottom;
+
     const created = [];
-
-    const left = Math.floor(
-      (centerX - screenWidth / 2) / CHUNK_PIXELS
-    ) - margin;
-
-    const right = Math.floor(
-      (centerX + screenWidth / 2) / CHUNK_PIXELS
-    ) + margin;
-
-    const top = Math.floor(
-      (centerY - screenHeight / 2) / CHUNK_PIXELS
-    ) - margin;
-
-    const bottom = Math.floor(
-      (centerY + screenHeight / 2) / CHUNK_PIXELS
-    ) + margin;
-
-    // Chunks que tienen que estar cargados en este frame
-    const needed = new Set();
+    const later = [];
 
     for (let cy = top; cy <= bottom; cy++) {
       for (let cx = left; cx <= right; cx++) {
-        const key = `${cx},${cy}`;
+        if (this.chunkIndex.has(chunkId(cx, cy))) continue;
 
-        needed.add(key);
-
-        if (!this.chunks.has(key)) {
-          const chunk = createChunk(
-            cx,
-            cy,
-            this.seed,
-            this.modified.get(key)
-          );
-          // Crear las colisiones del terreno
-          chunk.physicsBody = createChunkPhysics( chunk, cx, cy );
-          this.chunks.set(key, chunk);
-          this.chunkIndex.set(chunkId(cx, cy), chunk);
-          this.container.addChild(chunk.sprite);
-          created.push(key);
+        const urgent = cx >= vx0 - 1 && cx <= vx1 + 1 && cy >= vy0 - 1 && cy <= vy1 + 1;
+        if (urgent) {
+          created.push(this.loadChunk(cx, cy));
+        } else {
+          const dx = cx - (vx0 + vx1) / 2;
+          const dy = cy - (vy0 + vy1) / 2;
+          later.push({ cx, cy, d: dx * dx + dy * dy });
         }
       }
     }
+
+    // Margen exterior: de a pocos por frame, los más cercanos primero
+    if (later.length > 0) {
+      later.sort((a, b) => a.d - b.d);
+      const n = Math.min(later.length, MAX_CREATE_PER_FRAME);
+      for (let k = 0; k < n; k++) created.push(this.loadChunk(later[k].cx, later[k].cy));
+    }
+    this.pendingChunks = later.length > MAX_CREATE_PER_FRAME;
 
     // Descargar chunks lejanos (con un chunk más de tolerancia)
     const extra = UNLOAD_MARGIN - LOAD_MARGIN;
@@ -407,16 +426,15 @@ export class TerrainManager {
       const far = chunk.chunkX < left - extra || chunk.chunkX > right + extra ||
                   chunk.chunkY < top - extra || chunk.chunkY > bottom + extra;
 
-      if (!needed.has(key) && far) {
+      if (far) {
 
         // Eliminar el cuerpo físico
         destroyChunkPhysics(chunk.physicsBody);
         this.physicsDirtyChunks.delete(key);
         this.textureDirtyChunks.delete(chunk);
         this.container.removeChild(chunk.sprite);
-
-        chunk.sprite.destroy();
-        chunk.texture.destroy(true);
+        this.materialContainer.removeChild(chunk.matSprite);
+        destroyChunkGraphics(chunk);
 
         this.chunks.delete(key);
         this.chunkIndex.delete(chunkId(chunk.chunkX, chunk.chunkY));
@@ -426,9 +444,44 @@ export class TerrainManager {
     return created;
   }
 
+  // CULLING: ocultar los chunks fuera de la vista (x0..y1 en px del
+  // mundo). Pixi no descarta lo que está fuera de pantalla: antes se
+  // recorrían y dibujaban TODOS los chunks cargados 3 veces por frame
+  // (escena, oclusión de luces y materiales); con margen 3 eran ~180.
+  // Solo se recorre la lista cuando la vista cambia de chunk.
+  cull(x0, y0, x1, y1) {
+    const cx0 = Math.floor(x0 / CHUNK_PIXELS);
+    const cx1 = Math.floor(x1 / CHUNK_PIXELS);
+    const cy0 = Math.floor(y0 / CHUNK_PIXELS);
+    const cy1 = Math.floor(y1 / CHUNK_PIXELS);
+    const c = this.cullRect ?? (this.cullRect = { cx0: 0, cx1: -1, cy0: 0, cy1: -1, count: -1 });
+    if (cx0 === c.cx0 && cx1 === c.cx1 && cy0 === c.cy0 && cy1 === c.cy1 && this.chunks.size === c.count) return;
+    c.cx0 = cx0; c.cx1 = cx1; c.cy0 = cy0; c.cy1 = cy1; c.count = this.chunks.size;
+    this.materialVersion++;
+    for (const chunk of this.chunks.values()) {
+      const on = chunk.chunkX >= cx0 && chunk.chunkX <= cx1 && chunk.chunkY >= cy0 && chunk.chunkY <= cy1;
+      chunk.sprite.visible = on;
+      chunk.matSprite.visible = on;
+    }
+  }
+
+  // Crear un chunk (datos, textura y colisiones). Devuelve su clave.
+  loadChunk(cx, cy) {
+    const key = `${cx},${cy}`;
+    const chunk = createChunk(cx, cy, this.seed, this.modified.get(key));
+    // Crear las colisiones del terreno
+    chunk.physicsBody = createChunkPhysics(chunk, cx, cy);
+    this.chunks.set(key, chunk);
+    this.chunkIndex.set(chunkId(cx, cy), chunk);
+    this.container.addChild(chunk.sprite);
+    this.materialContainer.addChild(chunk.matSprite);
+    return key;
+  }
+
   // Subir a la GPU las texturas que cambiaron
   flushTextures() {
     for (const chunk of this.textureDirtyChunks) {
+      if (chunk.matDirty) this.materialVersion++;
       flushChunkTexture(chunk);
     }
 
@@ -486,12 +539,14 @@ export class TerrainManager {
     for (const chunk of this.chunks.values()) {
       destroyChunkPhysics(chunk.physicsBody);
       this.container.removeChild(chunk.sprite);
-      chunk.sprite.destroy();
-      chunk.texture.destroy(true);
+      this.materialContainer.removeChild(chunk.matSprite);
+      destroyChunkGraphics(chunk);
     }
 
     this.chunks.clear();
     this.chunkIndex.clear();
+    this.lastLeft = undefined;   // obliga a update() a recalcular
+    this.pendingChunks = false;
     this.modified.clear();
     this.physicsDirtyChunks.clear();
     this.textureDirtyChunks.clear();

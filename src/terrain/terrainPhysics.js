@@ -24,12 +24,21 @@ import { Box2D, METER, world } from '../physics/world.js';
 
 import { CELL_SIZE, CHUNK_CELLS, MATERIAL } from './config.js';
 
+// OPTIMIZACIÓN (memoria): los objetos de Box2D viven en la memoria de
+// WebAssembly y JavaScript NO los libera solo. Antes se creaba un
+// b2BodyDef por chunk y un b2PolygonShape + b2Vec2 por CADA rectángulo
+// (cientos por chunk, cada vez que se cargaba o se excavaba): esa memoria
+// se perdía para siempre. CreateBody/CreateFixture copian los datos, así
+// que alcanza con estos tres objetos reutilizados.
+const bodyDef = new Box2D.b2BodyDef();
+const boxShape = new Box2D.b2PolygonShape();
+const boxCenter = new Box2D.b2Vec2(0, 0);
+
 // Creamos las colisiones físicas de un chunk
 export function createChunkPhysics(chunk, chunkX, chunkY) {
 
     // Un cuerpo estático (no se mueve) por chunk; cada rectángulo
     // será una "fixture" de ese cuerpo
-    const bodyDef = new Box2D.b2BodyDef();
     const body = world.CreateBody(bodyDef);
 
     const cells = chunk.materials;
@@ -110,21 +119,17 @@ export function createChunkPhysics(chunk, chunkX, chunkY) {
                 (chunkY * CHUNK_CELLS + y) * CELL_SIZE
                 + pixelHeight / 2;
 
-            const shape = new Box2D.b2PolygonShape();
-
             // SetAsBox recibe la MITAD del ancho/alto, en metros
-            shape.SetAsBox(
+            boxCenter.Set(centerX / METER, centerY / METER);
+            boxShape.SetAsBox(
                 pixelWidth / (2 * METER),
                 pixelHeight / (2 * METER),
-                new Box2D.b2Vec2(
-                    centerX / METER,
-                    centerY / METER
-                ),
+                boxCenter,
                 0
             );
 
-            // Fixture estática: no necesita densidad
-            body.CreateFixture(shape, 0);
+            // Fixture estática: no necesita densidad (copia la forma)
+            body.CreateFixture(boxShape, 0);
         }
     }
 

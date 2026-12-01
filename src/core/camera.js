@@ -4,8 +4,12 @@
 // La cámara es un punto (x, y) del mundo que queda en el centro de la
 // pantalla. apply() mueve el contenedor del mundo en sentido contrario.
 //
+// ZOOM: el mundo se dibuja escalado (worldLayer.scale = zoom). Con zoom
+// mayor a 1 se ve menos mundo, así que se cargan menos chunks, se
+// simulan menos partículas y se dibuja menos: también ahorra rendimiento.
+//
 // Hoy main.js hace que la cámara siga al jugador suavemente, así que
-// solo se usan el constructor, la tecla F y apply(). update() y
+// solo se usan el constructor, la tecla F, follow() y apply(). update() y
 // attach() son de la etapa 1 (cámara libre con teclado y arrastre) y
 // quedaron por si se quiere volver a ese modo.
 // =====================================================================
@@ -70,7 +74,27 @@ export class Camera {
     this.y += (dy / length) * this.speed * dt;
   }
 
-  // Desplazar el contenedor del mundo para que (x, y) quede en el
-  // centro de la pantalla. Se redondea para que los píxeles no tiemblen.
-  apply(container, width, height) { container.position.set(Math.round(width / 2 - this.x), Math.round(height / 2 - this.y)); }
+  // Seguir un punto suavemente. La suavidad no depende de los FPS:
+  // 1 - e^(-k·dt) recorre la misma fracción por segundo a 30 o a 240 FPS
+  // (el viejo min(1, k·dt) seguía más "pegado" cuantos menos FPS).
+  follow(targetX, targetY, dt, stiffness = 8) {
+    const t = 1 - Math.exp(-stiffness * dt);
+    this.x += (targetX - this.x) * t;
+    this.y += (targetY - this.y) * t;
+  }
+
+  // Tamaño de la vista en píxeles del MUNDO (con zoom 2 se ve la mitad)
+  viewWidth(screenWidth) { return screenWidth / this.zoom; }
+  viewHeight(screenHeight) { return screenHeight / this.zoom; }
+
+  // Desplazar y escalar el contenedor del mundo para que (x, y) quede en
+  // el centro de la pantalla. Se redondea para que los píxeles no tiemblen.
+  apply(container, width, height) {
+    const z = this.zoom;
+    container.scale.set(z);
+    container.position.set(Math.round(width / 2 - this.x * z), Math.round(height / 2 - this.y * z));
+  }
 }
+
+// Zoom por defecto (lo cambia el menú: Cámara -> zoom)
+Camera.prototype.zoom = 1;

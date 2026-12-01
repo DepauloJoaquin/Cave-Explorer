@@ -2,8 +2,13 @@
 // ENEMIGOS
 // =====================================================================
 // Criaturas de la cueva que aparecen sin parar (máximo MAX_ENEMIES a la
-// vez), buscan al jugador con A* (pathfinding.js), le escupen ácido
-// cuando lo ven y lo muerden si lo alcanzan.
+// vez), buscan al jugador con A* (pathfinding.js), le disparan cuando lo
+// ven y lo muerden si lo alcanzan. Hay 3 tipos (ENEMY_TYPES):
+//   criatura            la original: escupe ácido
+//   escarabajo de ácido lento y duro, bolas de ácido, inmune al ácido
+//   levitador celeste   flota, frágil, mantiene distancia, esquirlas de
+//                       hielo; no se congela y el fuego le hace el doble
+// Desde la consola: game.enemies.spawn(x, y, null, 'beetle' | 'levitator')
 //
 // REACCIONES A LOS ELEMENTOS
 // Cada frame se revisan las partículas de LiquidFun que tocan a cada
@@ -35,7 +40,9 @@ import { findPath, lineOfSight } from './pathfinding.js';
 import { sound } from '../audio/sound.js';
 import { vfx } from './vfx.js';
 
-export const MAX_ENEMIES = 5;
+// Tope total: la suma de los topes de cada tipo (ENEMY_TYPES[...].max):
+// 5 criaturas + 3 escarabajos + 3 levitadores
+export const MAX_ENEMIES = 11;
 const SPAWN_INTERVAL = 4.5;
 const FIRST_SPAWN = 3;
 
@@ -102,6 +109,93 @@ const ATTACK_TIMELINE = [
     { tex: 'enemy_atk3', time: 0.2, fire: true },
     { tex: 'enemy_atk4', time: 0.22 }
 ];
+
+// Proyectiles de los enemigos
+//   size: radio (px) para pegarle al jugador y para dibujarlo
+//   particles: gotas de ácido reales que deja al chocar con la roca
+const SPIT_KINDS = {
+    spit: { speed: SPIT_SPEED, gravity: SPIT_GRAVITY, damage: SPIT_DAMAGE, size: 4, mouth: 16, trail: 10,
+        particles: 1, splash: 0.35, sound: 'enemy_spit', pitch: 1 },
+    acidball: { speed: 250, gravity: 300, damage: 17, size: 6, mouth: 18, trail: 14,
+        particles: 6, splash: 0.5, sound: 'enemy_spit', pitch: 0.7 },
+    ice: { speed: 430, gravity: 0, damage: 9, size: 4, mouth: 12, trail: 8,
+        particles: 0, splash: 0, sound: 'beam_zap', pitch: 1.5 }
+};
+
+// ---------------------------------------------------------------------
+// TIPOS DE ENEMIGO
+// ---------------------------------------------------------------------
+//   hp, speed, range (distancia de disparo), bite (daño de mordida)
+//   attack     tipo de proyectil: 'spit' | 'acidball' | 'ice'
+//   timeline   cuadros del ataque (fire: en ese cuadro sale el proyectil)
+//   keepAway   distancia que intenta mantener del jugador (0 = se acerca)
+//   float      flota ondulando (dibujo)
+//   immune     estados que no le afectan
+//   dmg        multiplicador de daño por elemento / estado ('burn')
+//   weight     probabilidad relativa de aparecer
+//   light      color de su luz
+export const ENEMY_TYPES = {
+    crawler: {
+        name: 'Criatura', hp: MAX_HP, speed: BASE_SPEED, range: SHOOT_RANGE, bite: BITE_DAMAGE,
+        attack: 'spit', cooldown: [1.8, 3], timeline: ATTACK_TIMELINE, keepAway: 0,
+        frames: { spawn: 'enemy_front', idle: ['enemy_side_b'], walk: ['enemy_walk1', 'enemy_walk2', 'enemy_walk3', 'enemy_walk2'], die: ['enemy_die1', 'enemy_die2'] },
+        immune: {}, dmg: {}, weight: 3, max: 5, light: 0x7fff00, spawnColor: 0x9dff2a,
+        hurtPitch: 1, deathPitch: 1
+    },
+    // Escarabajo de ácido: lento y duro, escupe bolas de ácido que dejan
+    // ácido real donde caen; el ácido no le hace nada; al morir, charco
+    beetle: {
+        name: 'Escarabajo de ácido', hp: 150, speed: 52, range: 300, bite: 18,
+        attack: 'acidball', cooldown: [2.2, 3.4], keepAway: 0,
+        timeline: [
+            { tex: 'beetle_side', time: 0.2 },
+            { tex: 'beetle_atk1', time: 0.18 },
+            { tex: 'beetle_atk2', time: 0.24, fire: true },
+            { tex: 'beetle_atk1', time: 0.2 }
+        ],
+        frames: { spawn: 'beetle_side', idle: ['beetle_side'], walk: ['beetle_walk1', 'beetle_walk2', 'beetle_walk3', 'beetle_walk2'], die: ['beetle_die'] },
+        immune: { corrode: true }, dmg: { acid: 0, acid_gas: 0, salt: 1.5 },
+        weight: 2, max: 3, light: 0x9dff2a, spawnColor: 0x9dff2a,
+        hurtPitch: 0.75, deathPitch: 0.7
+    },
+    // Levitador celeste: flota, es frágil y rápido, mantiene distancia y
+    // dispara esquirlas de hielo. No se congela; el fuego y la lava le
+    // hacen el doble. Al morir se hace añicos.
+    levitator: {
+        name: 'Levitador celeste', hp: 70, speed: 88, range: 400, bite: 8,
+        attack: 'ice', cooldown: [1.4, 2.4], keepAway: 190, float: true,
+        timeline: [
+            { tex: 'lev_atk1', time: 0.28 },
+            { tex: 'lev_atk2', time: 0.18, fire: true },
+            { tex: 'lev_atk2', time: 0.12 },
+            { tex: 'lev_idle3', time: 0.14 }
+        ],
+        frames: {
+            spawn: 'lev_idle1',
+            idle: ['lev_idle1', 'lev_idle2', 'lev_idle3', 'lev_idle4', 'lev_idle5', 'lev_idle4', 'lev_idle3', 'lev_idle2'],
+            walk: ['lev_move1', 'lev_move2', 'lev_move3', 'lev_move4', 'lev_move5', 'lev_move6', 'lev_move7', 'lev_move8'],
+            die: ['lev_die1', 'lev_die2']
+        },
+        immune: { frozen: true }, dmg: { burn: 2, lava: 2, molten_iron: 2, molten_glass: 2, fire: 2, steam: 1.5, salt: 0.3 },
+        weight: 2, max: 3, light: 0x5ce8ff, spawnColor: 0x8af0ff,
+        hurtPitch: 1.45, deathPitch: 1.5
+    }
+};
+
+// Sorteo por peso entre los tipos que todavía no llegaron a su tope
+// (alive: cuántos vivos hay de cada tipo). null si están todos llenos.
+function pickType(alive = {}) {
+    const names = Object.keys(ENEMY_TYPES).filter((n) => (alive[n] ?? 0) < ENEMY_TYPES[n].max);
+    if (names.length === 0) return null;
+    let total = 0;
+    for (const n of names) total += ENEMY_TYPES[n].weight;
+    let r = Math.random() * total;
+    for (const n of names) {
+        r -= ENEMY_TYPES[n].weight;
+        if (r < 0) return n;
+    }
+    return names[0];
+}
 
 let nextId = 1;
 
@@ -262,10 +356,18 @@ export class EnemyManager {
         return false;
     }
 
-    spawn(x, y, path = null) {
+    // Vivos de cada tipo ({ crawler: 2, beetle: 1, ... })
+    aliveByType() {
+        const out = {};
+        for (const e of this.enemies) if (e.state !== 'dead') out[e.typeName] = (out[e.typeName] ?? 0) + 1;
+        return out;
+    }
+
+    spawn(x, y, path = null, typeName = pickType(this.aliveByType()) ?? 'crawler') {
+        const T = ENEMY_TYPES[typeName] ?? ENEMY_TYPES.crawler;
         const root = new Container();
         const fx = new Graphics();
-        const sprite = new Sprite(TEX.enemy_front);
+        const sprite = new Sprite(TEX[T.frames.spawn] ?? TEX.enemy_front);
         sprite.anchor.set(0.5, 1);
         sprite.position.set(0, HH + 1);
         const bar = new Graphics();
@@ -277,10 +379,14 @@ export class EnemyManager {
 
         const e = {
             id: nextId++,
+            type: T,
+            typeName,
             x, y,
             vx: 0, vy: 0,
             kvx: 0, kvy: 0,
-            hp: MAX_HP,
+            hp: T.hp,
+            maxHp: T.hp,
+            bobPhase: Math.random() * 6.28,
             state: 'spawn',
             stateTime: 0,
             facing: Math.random() < 0.5 ? -1 : 1,
@@ -322,7 +428,7 @@ export class EnemyManager {
 
         if (!silent) {
             e.flash = Math.max(e.flash, 0.08);
-            sound.play('enemy_hurt', { x: e.x, y: e.y, channel: e.id, pitch: 0.9 + Math.random() * 0.25 });
+            sound.play('enemy_hurt', { x: e.x, y: e.y, channel: e.id, pitch: (0.9 + Math.random() * 0.25) * e.type.hurtPitch });
         }
 
         if (e.hp <= 0) this.kill(e);
@@ -339,25 +445,40 @@ export class EnemyManager {
         e.fx.clear();
         e.bar.clear();
 
-        sound.play('enemy_death', { x: e.x, y: e.y, pitch: 0.85 + Math.random() * 0.3 });
-        this.label(e, '✖', 0xb6ff3a);
-
-        // Revienta en una nube verde y deja un charco que burbujea.
-        // Hit-stop corto: el golpe final se siente.
-        vfx.spawn('poof', e.x, e.y + HH, { scale: 0.85, flip: e.facing < 0 });
-        vfx.spawn('acid', e.x, e.y + HH, { scale: 0.55, flip: Math.random() < 0.5 });
+        sound.play('enemy_death', { x: e.x, y: e.y, pitch: (0.85 + Math.random() * 0.3) * e.type.deathPitch });
         vfx.hitStop(0.05);
         e.flash = 0.12;
 
-        // Charco de baba ácida
-        for (let k = 0; k < 4; k++) {
-            spawnParticle('acid', e.x + (Math.random() - 0.5) * 14, e.y + HH - 4,
+        if (e.typeName === 'levitator') {
+            // Se hace añicos: esquirlas celestes, sin charco
+            this.label(e, '✖', 0x8af0ff);
+            sound.play('break_crystal', { x: e.x, y: e.y, pitch: 1.1 });
+            sound.play('break_ice', { x: e.x, y: e.y, pitch: 1.2 });
+            for (let k = 0; k < 3; k++) {
+                vfx.spawn('spark', e.x, e.y, { rotation: Math.random() * Math.PI * 2, scale: 0.8, tint: 0x8af0ff, light: false });
+            }
+            return;
+        }
+
+        // Revienta en una nube verde y deja un charco que burbujea.
+        // Hit-stop corto: el golpe final se siente.
+        this.label(e, '✖', 0xb6ff3a);
+        vfx.spawn('poof', e.x, e.y + HH, { scale: 0.85, flip: e.facing < 0 });
+        vfx.spawn('acid', e.x, e.y + HH, { scale: e.typeName === 'beetle' ? 0.8 : 0.55, flip: Math.random() < 0.5 });
+
+        // Charco de baba ácida (el escarabajo deja uno más grande)
+        const puddle = e.typeName === 'beetle' ? 10 : 4;
+        for (let k = 0; k < puddle; k++) {
+            spawnParticle('acid', e.x + (Math.random() - 0.5) * 18, e.y + HH - 4,
                 undefined, (Math.random() - 0.5) * 1.5, -0.5);
         }
     }
 
     applyStatus(e, name, duration) {
         if (e.state === 'dead') return;
+        // Inmunidades del tipo (el escarabajo no se corroe, el levitador
+        // no se congela)
+        if (e.type.immune[name]) return;
         const status = e.status;
         const isNew = status[name] <= 0;
 
@@ -393,7 +514,7 @@ export class EnemyManager {
     }
 
     addChill(e, amount) {
-        if (e.state === 'dead' || e.status.frozen > 0) return;
+        if (e.state === 'dead' || e.status.frozen > 0 || e.type.immune.frozen) return;
         if (e.status.burn > 0) {
             e.status.burn = Math.max(0, e.status.burn - amount * 2);
             return;
@@ -438,7 +559,8 @@ export class EnemyManager {
     }
 
     // Enemigos que cruza un rayo (para los rayos de calor/frío/borrar)
-    forEachOnRay(x0, y0, x1, y1, callback) {
+    // thickness: medio ancho del rayo (rayos más gruesos tocan más)
+    forEachOnRay(x0, y0, x1, y1, callback, thickness = 3) {
         const dx = x1 - x0;
         const dy = y1 - y0;
         const len = Math.hypot(dx, dy) || 1;
@@ -449,7 +571,7 @@ export class EnemyManager {
             const t = Math.max(0, Math.min(1, ((e.x - x0) * dx + (e.y - y0) * dy) / (len * len)));
             const px = x0 + dx * t;
             const py = y0 + dy * t;
-            if (Math.abs(px - e.x) < HW + 3 && Math.abs(py - e.y) < HH + 3) callback(e);
+            if (Math.abs(px - e.x) < HW + thickness && Math.abs(py - e.y) < HH + thickness) callback(e);
         }
     }
 
@@ -578,7 +700,9 @@ export class EnemyManager {
                 if (!r) continue;
 
                 const f = Math.min(1, count / 4);
-                if (r.dps) this.hurt(e, r.dps * f * dt, { silent: true });
+                const mult = e.type.dmg[element.key] ?? 1;
+                if (mult === 0) continue;   // inmune a este elemento
+                if (r.dps) this.hurt(e, r.dps * f * dt * mult, { silent: true });
                 if (r.status) this.applyStatus(e, r.status, r.dur);
                 if (r.push) push = Math.max(push, r.push);
 
@@ -590,7 +714,7 @@ export class EnemyManager {
 
             if (e.hot > 0) {
                 this.applyStatus(e, 'burn', 2.5);
-                this.hurt(e, 15 * Math.min(1, e.hot / 4) * dt, { silent: true });
+                this.hurt(e, 15 * Math.min(1, e.hot / 4) * (e.type.dmg.burn ?? 1) * dt, { silent: true });
             }
 
             if (e.cold > 0) this.addChill(e, 0.7 * Math.min(1, e.cold / 4) * dt);
@@ -628,10 +752,19 @@ export class EnemyManager {
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
             this.spawnTimer = SPAWN_INTERVAL;
-            if (this.alive < MAX_ENEMIES && !p.dead) this.trySpawn(viewRect);
+            // Aparece si algún tipo todavía no llegó a su tope
+            if (!p.dead && pickType(this.aliveByType())) this.trySpawn(viewRect);
         }
 
-        this.scanParticles(dt);
+        // Las partículas solo se mueven en los pasos de física (60 por
+        // segundo): revisarlas en cada frame a 240 FPS era 4 veces el
+        // mismo trabajo. Se revisan a 60 Hz como máximo, con el tiempo
+        // acumulado (el daño por segundo queda igual a cualquier FPS).
+        this.scanTime = (this.scanTime ?? 0) + dt;
+        if (this.scanTime >= 1 / 60) {
+            this.scanParticles(Math.min(this.scanTime, 0.1));
+            this.scanTime = 0;
+        }
 
         for (let k = this.enemies.length - 1; k >= 0; k--) {
             const e = this.enemies[k];
@@ -680,7 +813,7 @@ export class EnemyManager {
 
         // ---- Daño de los estados ----
         if (st.burn > 0) {
-            this.hurt(e, (st.sticky > 0 ? 25 : 9) * dt, { silent: true });
+            this.hurt(e, (st.sticky > 0 ? 25 : 9) * (e.type.dmg.burn ?? 1) * dt, { silent: true });
 
             // Larga fuego de verdad (puede prender petróleo, madera...)
             e.fireTimer -= dt;
@@ -712,7 +845,16 @@ export class EnemyManager {
 
         const eyeX = e.x + e.facing * 6;
         const eyeY = e.y - 6;
-        const sees = !p.dead && dist < SHOOT_RANGE + 60 && lineOfSight(this.terrain, eyeX, eyeY, p.x, p.y);
+        const T = e.type;
+        const sees = !p.dead && dist < T.range + 60 && lineOfSight(this.terrain, eyeX, eyeY, p.x, p.y);
+
+        // ---- Chillido de alerta: al ver al jugador después de perderlo ----
+        e.alertCooldown = (e.alertCooldown ?? 0) - dt;
+        if (sees && !e.sawPlayer && e.alertCooldown <= 0 && !frozen) {
+            e.alertCooldown = 8;
+            sound.play('enemy_screech', { x: e.x, y: e.y, pitch: 0.9 + Math.random() * 0.2 });
+        }
+        e.sawPlayer = sees;
 
         // ---- Gruñidos de vez en cuando ----
         e.growlTimer -= dt;
@@ -724,7 +866,7 @@ export class EnemyManager {
         // ---- Ataque a distancia ----
         if (e.state === 'attack') {
             if (!frozen) this.updateAttack(e, dt);
-        } else if (!frozen && sees && st.blind <= 0 && dist > 45 && dist < SHOOT_RANGE && e.attackCooldown <= 0) {
+        } else if (!frozen && sees && st.blind <= 0 && dist > 45 && dist < T.range && e.attackCooldown <= 0) {
             e.state = 'attack';
             e.stateTime = 0;
             e.attackStep = 0;
@@ -734,13 +876,13 @@ export class EnemyManager {
         // ---- Mordida ----
         if (!frozen && !p.dead && Math.abs(dx) < HW + p.width / 2 + 2 && Math.abs(dy) < HH + p.height / 2 + 2 && e.biteCooldown <= 0) {
             e.biteCooldown = 0.9;
-            p.damage(BITE_DAMAGE);
+            p.damage(T.bite);
             p.vx += Math.sign(dx) * 120;
             sound.play('enemy_bite', { x: e.x, y: e.y });
         }
 
         // ---- Movimiento ----
-        let speed = BASE_SPEED;
+        let speed = T.speed;
         if (st.wet > 0) speed *= 0.75;
         if (st.sticky > 0) speed *= 0.35;
         if (st.drowsy > 0) speed *= 0.5;
@@ -764,12 +906,26 @@ export class EnemyManager {
                 tx = e.wanderX;
                 ty = e.wanderY;
             } else if (!p.dead) {
-                [tx, ty] = this.steer(e, dt, dist, sees);
+                if (T.keepAway && sees && dist < T.keepAway) {
+                    // Demasiado cerca: se aleja flotando (y un poco hacia
+                    // arriba) para poder disparar desde lejos
+                    tx = -dx / (dist || 1);
+                    ty = -dy / (dist || 1) - 0.35;
+                    const l = Math.hypot(tx, ty) || 1;
+                    tx /= l;
+                    ty /= l;
+                } else if (T.keepAway && sees && dist < T.keepAway + 70) {
+                    // A buena distancia: se queda rondando
+                    tx = Math.cos(e.stateTime * 1.3 + e.bobPhase) * 0.35;
+                    ty = Math.sin(e.stateTime * 2.1 + e.bobPhase) * 0.35;
+                } else {
+                    [tx, ty] = this.steer(e, dt, dist, sees);
+                }
             }
         }
 
-        // Aceleración suave hacia la velocidad deseada
-        const a = Math.min(1, 7 * dt);
+        // Aceleración suave hacia la velocidad deseada (igual a cualquier FPS)
+        const a = 1 - Math.exp(-7 * dt);
         e.vx += (tx * speed - e.vx) * a;
         e.vy += (ty * speed - e.vy) * a;
 
@@ -856,7 +1012,8 @@ export class EnemyManager {
     }
 
     updateAttack(e, dt) {
-        const step = ATTACK_TIMELINE[e.attackStep];
+        const timeline = e.type.timeline;
+        const step = timeline[e.attackStep];
 
         if (step.fire && !e.fired) {
             e.fired = true;
@@ -868,21 +1025,24 @@ export class EnemyManager {
             e.attackStep++;
             e.fired = false;
 
-            if (e.attackStep >= ATTACK_TIMELINE.length) {
+            if (e.attackStep >= timeline.length) {
                 e.state = 'chase';
-                e.attackCooldown = 1.8 + Math.random() * 1.2;
+                const [c0, c1] = e.type.cooldown;
+                e.attackCooldown = c0 + Math.random() * (c1 - c0);
             }
         }
     }
 
-    // Escupitajo de ácido apuntado (con un poco de anticipación)
+    // Proyectil apuntado (con un poco de anticipación). Cada tipo tiene
+    // el suyo (SPIT_KINDS): escupitajo, bola de ácido o esquirla de hielo
     spit(e) {
         const p = this.player;
-        const mx = e.x + e.facing * 16;
+        const K = SPIT_KINDS[e.type.attack] ?? SPIT_KINDS.spit;
+        const mx = e.x + e.facing * K.mouth;
         const my = e.y - 4;
 
         const dist = Math.hypot(p.x - mx, p.y - my);
-        const t = dist / SPIT_SPEED;
+        const t = dist / K.speed;
         const tx = p.x + p.vx * t * 0.5;
         const ty = p.y + p.vy * t * 0.3;
         const dx = tx - mx;
@@ -890,16 +1050,17 @@ export class EnemyManager {
         const d = Math.hypot(dx, dy) || 1;
 
         this.spits.push({
+            kind: e.type.attack,
             x: mx,
             y: my,
-            vx: dx / d * SPIT_SPEED,
-            // Compensar la gravedad del escupitajo
-            vy: dy / d * SPIT_SPEED - SPIT_GRAVITY * t * 0.5,
+            vx: dx / d * K.speed,
+            // Compensar la gravedad del proyectil
+            vy: dy / d * K.speed - K.gravity * t * 0.5,
             life: 2.2,
             trail: []
         });
 
-        sound.play('enemy_spit', { x: e.x, y: e.y, pitch: 0.9 + Math.random() * 0.2 });
+        sound.play(K.sound, { x: e.x, y: e.y, pitch: K.pitch * (0.9 + Math.random() * 0.2) });
     }
 
     updateSpits(dt) {
@@ -909,39 +1070,59 @@ export class EnemyManager {
 
         for (let k = this.spits.length - 1; k >= 0; k--) {
             const s = this.spits[k];
+            const K = SPIT_KINDS[s.kind] ?? SPIT_KINDS.spit;
+            const ice = s.kind === 'ice';
             s.life -= dt;
 
             const px = s.x;
             const py = s.y;
-            s.vy += SPIT_GRAVITY * dt;
+            s.vy += K.gravity * dt;
             s.x += s.vx * dt;
             s.y += s.vy * dt;
 
             s.trail.push(px, py);
-            if (s.trail.length > 10) s.trail.splice(0, 2);
+            if (s.trail.length > K.trail) s.trail.splice(0, 2);
 
             let hit = false;
 
             // Contra el jugador
-            if (!p.dead && Math.abs(s.x - p.x) < p.width / 2 + 4 && Math.abs(s.y - p.y) < p.height / 2 + 4) {
-                p.damage(SPIT_DAMAGE);
-                sound.play('spit_splat', { x: s.x, y: s.y });
-                vfx.spawn('acid', s.x, s.y + 6, { scale: 0.35, speed: 1.6 });
+            if (!p.dead && Math.abs(s.x - p.x) < p.width / 2 + K.size && Math.abs(s.y - p.y) < p.height / 2 + K.size) {
+                p.damage(K.damage);
+                if (ice) {
+                    // Esquirla de hielo: lo frena y lo empuja
+                    p.vx = p.vx * 0.3 + Math.sign(s.vx) * 90;
+                    sound.play('react_freeze', { x: s.x, y: s.y, pitch: 1.2 });
+                    sound.play('break_ice', { x: s.x, y: s.y, volume: 0.7, pitch: 1.3 });
+                    vfx.spawn('spark', s.x, s.y, { rotation: Math.atan2(-s.vy, -s.vx), scale: 0.7, tint: 0x8af0ff, light: false });
+                } else {
+                    sound.play('spit_splat', { x: s.x, y: s.y, pitch: K.pitch });
+                    vfx.spawn('acid', s.x, s.y + 6, { scale: K.splash, speed: 1.6 });
+                }
                 hit = true;
             } else {
                 const cx = Math.floor(s.x / CELL_SIZE);
                 const cy = Math.floor(s.y / CELL_SIZE);
                 if (this.terrain.getLoadedCell(cx, cy) !== 0) {
-                    // Salpica ácido de verdad sobre la roca
-                    spawnParticle('acid', px, py, undefined, -s.vx / METER * 0.2, -s.vy / METER * 0.2);
-                    sound.play('spit_splat', { x: s.x, y: s.y, volume: 0.7 });
-                    // Salpicadura apoyada en la superficie que tocó
                     const floor = Math.abs(s.vy) > Math.abs(s.vx);
-                    vfx.spawn('acid', px, py, {
-                        scale: 0.4,
-                        speed: 1.4,
-                        rotation: floor ? (s.vy > 0 ? 0 : Math.PI) : (s.vx > 0 ? -Math.PI / 2 : Math.PI / 2)
-                    });
+                    if (ice) {
+                        // Se rompe contra la roca: chispas celestes
+                        sound.play('break_ice', { x: s.x, y: s.y, volume: 0.6, pitch: 1.4 });
+                        vfx.spawn('spark', px, py, { rotation: Math.atan2(-s.vy, -s.vx), scale: 0.6, tint: 0x8af0ff, light: false });
+                    } else {
+                        // Salpica ácido de verdad sobre la roca (la bola del
+                        // escarabajo deja bastante más)
+                        for (let n = 0; n < K.particles; n++) {
+                            spawnParticle('acid', px + (Math.random() - 0.5) * 6, py + (Math.random() - 0.5) * 6, undefined,
+                                -s.vx / METER * 0.2 + (Math.random() - 0.5) * 0.8, -s.vy / METER * 0.2 - Math.random() * 0.5);
+                        }
+                        sound.play('spit_splat', { x: s.x, y: s.y, volume: 0.7, pitch: K.pitch });
+                        // Salpicadura apoyada en la superficie que tocó
+                        vfx.spawn('acid', px, py, {
+                            scale: K.splash + 0.05,
+                            speed: 1.4,
+                            rotation: floor ? (s.vy > 0 ? 0 : Math.PI) : (s.vx > 0 ? -Math.PI / 2 : Math.PI / 2)
+                        });
+                    }
                     hit = true;
                 }
             }
@@ -951,13 +1132,30 @@ export class EnemyManager {
                 continue;
             }
 
+            if (ice) {
+                // Esquirla: línea celeste brillante en la dirección del vuelo
+                const sp = Math.hypot(s.vx, s.vy) || 1;
+                const ux = s.vx / sp;
+                const uy = s.vy / sp;
+                for (let t = 0; t < s.trail.length; t += 2) {
+                    const a = (t + 2) / s.trail.length;
+                    g.circle(s.trail[t], s.trail[t + 1], 1 + a).fill({ color: 0x8af0ff, alpha: a * 0.4 });
+                }
+                g.moveTo(s.x - ux * 9, s.y - uy * 9).lineTo(s.x + ux * 4, s.y + uy * 4)
+                    .stroke({ width: 4, color: 0x5ce8ff, alpha: 0.45 });
+                g.moveTo(s.x - ux * 7, s.y - uy * 7).lineTo(s.x + ux * 4, s.y + uy * 4)
+                    .stroke({ width: 1.6, color: 0xe6fbff, alpha: 1 });
+                continue;
+            }
+
+            const r = K.size;
             for (let t = 0; t < s.trail.length; t += 2) {
                 const a = (t + 2) / s.trail.length;
-                g.circle(s.trail[t], s.trail[t + 1], 1.5 + a * 1.5).fill({ color: 0x7fff00, alpha: a * 0.5 });
+                g.circle(s.trail[t], s.trail[t + 1], (1.5 + a * 1.5) * r / 4).fill({ color: 0x7fff00, alpha: a * 0.5 });
             }
-            g.circle(s.x, s.y, 5).fill({ color: 0x5ad400, alpha: 0.5 });
-            g.circle(s.x, s.y, 3.2).fill(0x9dff2a);
-            g.circle(s.x - 1, s.y - 1, 1.2).fill(0xeaffc0);
+            g.circle(s.x, s.y, r * 1.25).fill({ color: 0x5ad400, alpha: 0.5 });
+            g.circle(s.x, s.y, r * 0.8).fill(0x9dff2a);
+            g.circle(s.x - r * 0.25, s.y - r * 0.25, r * 0.3).fill(0xeaffc0);
         }
     }
 
@@ -984,14 +1182,15 @@ export class EnemyManager {
             lights.push({
                 x: e.x,
                 y: e.y - 4,
-                color: e.status.burn > 0 ? 0xff8a2a : 0x7fff00,
-                intensity: e.status.burn > 0 ? 0.75 : 0.42,
-                radius: e.status.burn > 0 ? 90 : 62
+                color: e.status.burn > 0 ? 0xff8a2a : e.type.light,
+                intensity: e.status.burn > 0 ? 0.75 : e.typeName === 'levitator' ? 0.55 : 0.42,
+                radius: e.status.burn > 0 ? 90 : e.typeName === 'levitator' ? 78 : 62
             });
         }
 
         for (const s of this.spits) {
-            lights.push({ x: s.x, y: s.y, color: 0x7fff00, intensity: 0.6, radius: 42 });
+            const ice = s.kind === 'ice';
+            lights.push({ x: s.x, y: s.y, color: ice ? 0x8af0ff : 0x7fff00, intensity: 0.6, radius: s.kind === 'acidball' ? 56 : 42 });
         }
     }
 
@@ -1005,27 +1204,34 @@ export class EnemyManager {
         const root = e.view;
 
         root.position.set(Math.round(e.x), Math.round(e.y));
+        const T = e.type;
+        const F = T.frames;
 
         // ---- Cuadro de animación ----
         if (e.state === 'dead') {
-            sprite.texture = e.deathTime < 0.25 ? TEX.enemy_die1 : TEX.enemy_die2;
+            const die = F.die;
+            sprite.texture = TEX[die[Math.min(die.length - 1, Math.floor(e.deathTime / 0.25))]];
             sprite.tint = 0xffffff;
             sprite.rotation = 0;
             sprite.scale.set(e.facing, 1);
-            root.alpha = e.deathTime > 3 ? Math.max(0, 4 - e.deathTime) : 1;
+            // El levitador cae al deshacerse
+            sprite.position.set(0, HH + 1 + (T.float ? Math.min(10, e.deathTime * 30) : 0));
+            root.alpha = T.float
+                ? Math.max(0, 1 - e.deathTime / 1.2)
+                : e.deathTime > 3 ? Math.max(0, 4 - e.deathTime) : 1;
             return;
         }
 
         if (e.state === 'spawn') {
             const t = Math.min(1, e.stateTime / 0.8);
-            sprite.texture = TEX.enemy_front;
+            sprite.texture = TEX[F.spawn];
             sprite.scale.set(1, 0.3 + 0.7 * t);
             root.alpha = t;
             e.fx.clear();
-            // Burbujeo verde al salir
+            // Burbujeo (verde o celeste) al salir
             for (let k = 0; k < 5; k++) {
                 const a = k / 5 * Math.PI * 2 + e.stateTime * 6;
-                e.fx.circle(Math.cos(a) * 12 * (1 - t), HH - 2 - t * 8 + Math.sin(a) * 3, 2).fill({ color: 0x9dff2a, alpha: 0.7 * (1 - t) });
+                e.fx.circle(Math.cos(a) * 12 * (1 - t), HH - 2 - t * 8 + Math.sin(a) * 3, 2).fill({ color: T.spawnColor, alpha: 0.7 * (1 - t) });
             }
             return;
         }
@@ -1034,23 +1240,27 @@ export class EnemyManager {
 
         if (st.frozen <= 0) {
             if (e.state === 'attack') {
-                sprite.texture = TEX[ATTACK_TIMELINE[e.attackStep]?.tex ?? 'enemy_atk4'];
+                const tl = T.timeline;
+                sprite.texture = TEX[tl[Math.min(e.attackStep, tl.length - 1)].tex];
             } else if ((e.speedNow ?? 0) > 10) {
-                e.animTime += dt * (0.6 + e.speedNow / BASE_SPEED * 0.6);
-                const frames = WALK;
+                e.animTime += dt * (0.6 + e.speedNow / T.speed * 0.6);
+                const frames = F.walk;
                 sprite.texture = TEX[frames[Math.floor(e.animTime * 8) % frames.length]];
             } else {
-                sprite.texture = TEX.enemy_side_b;
+                e.animTime += dt;
+                const idle = F.idle;
+                sprite.texture = TEX[idle[Math.floor(e.animTime * 6) % idle.length]];
             }
         }
 
         sprite.scale.set(e.facing, 1);
 
-        // Temblor (sal, quemadura)
+        // Temblor (sal, quemadura) y ondulación del que flota
         let shake = 0;
         if (st.salted > 0) shake = 1.5;
         else if (st.burn > 0) shake = 0.6;
-        sprite.position.set(shake ? (Math.random() - 0.5) * shake * 2 : 0, HH + 1);
+        const bob = T.float ? Math.round(Math.sin(e.stateTime * 2.4 + e.bobPhase) * 2) : 0;
+        sprite.position.set(shake ? (Math.random() - 0.5) * shake * 2 : 0, HH + 1 + bob);
         sprite.rotation = st.float > 0 ? Math.sin(e.stateTime * 6) * 0.15 : 0;
 
         // ---- Color según el estado ----
@@ -1115,9 +1325,9 @@ export class EnemyManager {
         // ---- Barra de vida ----
         const bar = e.bar;
         bar.clear();
-        if (e.hp < MAX_HP) {
+        if (e.hp < e.maxHp) {
             const w = 22;
-            const f = Math.max(0, e.hp / MAX_HP);
+            const f = Math.max(0, e.hp / e.maxHp);
             bar.rect(-w / 2 - 1, -HH - 9, w + 2, 4).fill({ color: 0x05080f, alpha: 0.8 });
             bar.rect(-w / 2, -HH - 8, w * f, 2).fill(f > 0.5 ? 0x9dff2a : f > 0.25 ? 0xffc23d : 0xff4d4d);
         }

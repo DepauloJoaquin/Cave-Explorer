@@ -40,12 +40,14 @@ import { Box2D, METER, world } from '../physics/world.js';
 import { ELEMENTS, byId, byKey, incandescentColor } from '../elements/elements.js';
 import { CHUNK_PIXELS } from '../terrain/config.js';
 
-// Radio de las partículas: 0.08 m = 8 px (igual a una celda)
-export const PARTICLE_RADIUS = 0.08;
-export const RADIUS_PX = PARTICLE_RADIUS * METER;
+// Radio de las partículas: 0.08 m = 8 px (igual a una celda).
+// Se puede cambiar desde el menú (Partículas -> radio físico): al
+// cambiarlo se reinicia la partida (ver setParticleRadius).
+export let PARTICLE_RADIUS = 0.08;
+export let RADIUS_PX = PARTICLE_RADIUS * METER;
 
-// Máximo de partículas por sistema [densas, gases] (rendimiento)
-// (subido de 3500 a 4500 al cargar un chunk más alrededor de la pantalla)
+// Máximo de partículas por sistema [densas, gases] (rendimiento).
+// Lo cambia el menú (Partículas -> cantidad máxima).
 const MAX_COUNT = [4500, 1800];
 
 // -------------------------------------
@@ -54,20 +56,76 @@ const MAX_COUNT = [4500, 1800];
 
 // Crear un sistema de partículas dentro del mundo de LiquidFun.
 // gravityScale: 1 = gravedad normal, 0 = flotan.
-function createSystem(gravityScale, max) {
+// Sin tope interno de LiquidFun (0 = ilimitado): el tope lo pone
+// spawnParticle con MAX_COUNT, así se puede subir o bajar en vivo.
+function createSystem(gravityScale) {
     const system = world.CreateParticleSystem(
         new Box2D.b2ParticleSystemDef()
     );
     system.SetRadius(PARTICLE_RADIUS);
     system.SetGravityScale(gravityScale);
-    system.SetMaxParticleCount(max);
+    system.SetMaxParticleCount(0);
     return system;
 }
 
 export const SYSTEMS = [
-    createSystem(1, MAX_COUNT[0]),
-    createSystem(0, MAX_COUNT[1])
+    createSystem(1),
+    createSystem(0)
 ];
+
+// -------------------------------------
+// AJUSTES DEL MENÚ (Partículas)
+// -------------------------------------
+
+// Valores que se leen en los bucles calientes (copiados de settings)
+const tune = {
+    gasRise: 1,
+    gasDiffusion: 1,
+    gasDrag: 1,
+    smoothing: true
+};
+
+// Cambiar el radio físico de TODAS las partículas. LiquidFun avisa que
+// cambiarlo con partículas vivas las hace "explotar", por eso main.js
+// lo llama justo al reiniciar la partida (sin partículas).
+export function setParticleRadius(radius) {
+    const r = Math.max(0.04, Math.min(0.16, radius));
+    PARTICLE_RADIUS = r;
+    RADIUS_PX = r * METER;
+    for (const sys of SYSTEMS) sys.SetRadius(r);
+}
+
+// Aplicar los ajustes del menú que no necesitan reiniciar
+export function applyParticleSettings(s) {
+    MAX_COUNT[0] = Math.max(200, s.particleMaxDense | 0);
+    MAX_COUNT[1] = Math.max(100, s.particleMaxGas | 0);
+
+    // Si se bajó el tope, sobran partículas: se borran las últimas
+    for (let k = 0; k < 2; k++) {
+        const v = view(k);
+        for (let i = MAX_COUNT[k]; i < v.count; i++) {
+            if (Box2D.HEAPU8[v.col + i * 4] !== 0) killParticle(v, i);
+        }
+    }
+
+    const dense = SYSTEMS[0];
+    dense.SetDensity(s.particleDensity);
+    dense.SetDamping(s.particleDamping);
+    dense.SetGravityScale(s.particleGravity);
+    SYSTEMS[1].SetDensity(s.particleDensity);
+    SYSTEMS[1].SetDamping(s.particleDamping);
+
+    tune.gasRise = s.gasRise;
+    tune.gasDiffusion = s.gasDiffusion;
+    tune.gasDrag = s.gasDrag;
+    tune.smoothing = !!s.particleSmoothing;
+
+    setVisualSizes(s.liquidSize, s.powderSize, s.gasSize, s.gasOpacity);
+}
+
+export function getMaxCounts() {
+    return MAX_COUNT;
+}
 
 // En qué sistema va cada elemento
 export function systemIndex(element) {
@@ -139,6 +197,127 @@ export function view(index) {
 export function killParticle(v, i) {
     Box2D.HEAPU8[v.col + i * 4] = 0;
     v.sys.DestroyParticle(i);
+}
+
+// -------------------------------------
+// DISPAROS QUE ATRAVIESAN LÍQUIDOS
+// -------------------------------------
+// Cuánto reacciona cada elemento a una bala (1 = agua). Los viscosos
+// casi no se mueven (la bala se "hunde"); los polvos saltan; los gases
+// se apartan mucho.
+const SHOT_RESPONSE = new Float32Array(256);
+for (const e of ELEMENTS) {
+    if (e.state === 'solid') continue;
+    SHOT_RESPONSE[e.id] = e.shotResponse
+        ?? (e.state === 'gas' ? 1.6 : e.state === 'powder' ? 0.8 : e.flags === 'viscous' ? 0.3 : 1);
+}
+
+// segs: Float32Array con count tramos de bala de este frame, 7 números
+// por tramo: x0, y0, x1, y1 (px), dirX, dirY (unitario), fuerza (m/s).
+// Una sola pasada por las partículas para TODAS las balas: primero se
+// descarta por la caja que encierra todos los tramos (casi todas las
+// partículas quedan afuera con 4 comparaciones).
+// Devuelve cuántas partículas tocó y deja en shotHit la posición de
+// la primera (para el sonido y la salpicadura).
+export const shotHit = { x: 0, y: 0, liquid: 0 };
+const SHOT_REACH = 11;     // px alrededor de la línea de la bala
+
+export function shotImpulse(segs, count) {
+    if (count === 0) return 0;
+    let bx0 = Infinity;
+    let by0 = Infinity;
+    let bx1 = -Infinity;
+    let by1 = -Infinity;
+    for (let s = 0; s < count; s++) {
+        const o = s * 7;
+        bx0 = Math.min(bx0, segs[o], segs[o + 2]);
+        bx1 = Math.max(bx1, segs[o], segs[o + 2]);
+        by0 = Math.min(by0, segs[o + 1], segs[o + 3]);
+        by1 = Math.max(by1, segs[o + 1], segs[o + 3]);
+    }
+    // A metros (las posiciones de LiquidFun están en metros)
+    const R = SHOT_REACH / METER;
+    const mx0 = bx0 / METER - R;
+    const my0 = by0 / METER - R;
+    const mx1 = bx1 / METER + R;
+    const my1 = by1 / METER + R;
+    const R2 = R * R;
+
+    const F = Box2D.HEAPF32;
+    const U = Box2D.HEAPU8;
+    let hits = 0;
+    shotHit.liquid = 0;
+
+    for (let sys = 0; sys < 2; sys++) {
+        const v = view(sys);
+        for (let i = 0; i < v.count; i++) {
+            const px = F[v.pos + i * 2];
+            if (px < mx0 || px > mx1) continue;
+            const py = F[v.pos + i * 2 + 1];
+            if (py < my0 || py > my1) continue;
+            const id = U[v.col + i * 4];
+            const resp = SHOT_RESPONSE[id];
+            if (resp === 0) continue;
+
+            for (let s = 0; s < count; s++) {
+                const o = s * 7;
+                const ax = segs[o] / METER;
+                const ay = segs[o + 1] / METER;
+                const ex = segs[o + 2] / METER - ax;
+                const ey = segs[o + 3] / METER - ay;
+                const len2 = ex * ex + ey * ey;
+                let t = len2 > 0 ? ((px - ax) * ex + (py - ay) * ey) / len2 : 0;
+                if (t < 0) t = 0;
+                else if (t > 1) t = 1;
+                const cx = ax + ex * t;
+                const cy = ay + ey * t;
+                const dx = px - cx;
+                const dy = py - cy;
+                const d2 = dx * dx + dy * dy;
+                if (d2 > R2) continue;
+
+                // Empuje en la dirección de la bala + hacia afuera de su
+                // línea (abre un "túnel") + un poco hacia arriba
+                // (salpicadura). Más fuerte cerca de la línea.
+                const d = Math.sqrt(d2);
+                const fall = 1 - d / R;
+                const k = segs[o + 6] * resp * fall;
+                const nx = d > 1e-5 ? dx / d : 0;
+                const ny = d > 1e-5 ? dy / d : 0;
+                const vi = v.vel + i * 2;
+                F[vi] += segs[o + 4] * k * 0.7 + nx * k * 0.6 + (Math.random() - 0.5) * k * 0.3;
+                F[vi + 1] += segs[o + 5] * k * 0.7 + ny * k * 0.6 - k * 0.35;
+                if (hits === 0) {
+                    shotHit.x = px * METER;
+                    shotHit.y = py * METER;
+                }
+                if (sys === 0) shotHit.liquid = id;
+                hits++;
+                break;
+            }
+        }
+    }
+    return hits;
+}
+
+// ¿Hay algún líquido o polvo a menos de r píxeles de (x, y)?
+// (para no poner cosas adentro de una pileta; recorre todo el sistema,
+// así que no llamarlo cada frame)
+export function denseParticleNear(x, y, r) {
+    const v = view(0);
+    if (v.count === 0) return false;
+    const F = Box2D.HEAPF32;
+    const U = Box2D.HEAPU8;
+    const mx = x / METER;
+    const my = y / METER;
+    const rr = (r / METER) * (r / METER);
+    for (let i = 0; i < v.count; i++) {
+        if (U[v.col + i * 4] === 0) continue;
+        const dx = F[v.pos + i * 2] - mx;
+        const dy = F[v.pos + i * 2 + 1] - my;
+        if (dx * dx + dy * dy < rr) return true;
+    }
+    return false;
 }
 
 export function particleCount() {
@@ -239,7 +418,9 @@ export function applyGasForces(dt) {
 
     const F = Box2D.HEAPF32;
     const U = Box2D.HEAPU8;
-    const drag = Math.max(0, 1 - 1.6 * dt);
+    const drag = Math.max(0, 1 - 1.6 * tune.gasDrag * dt);
+    const diffusion = 6 * tune.gasDiffusion * dt;
+    const rise = 10 * tune.gasRise * dt;
 
     for (let i = 0; i < v.count; i++) {
         const element = byId[U[v.col + i * 4]];
@@ -247,8 +428,8 @@ export function applyGasForces(dt) {
 
         const vi = v.vel + i * 2;
 
-        F[vi] = (F[vi] + (Math.random() - 0.5) * 6 * dt) * drag;
-        F[vi + 1] = (F[vi + 1] - element.buoyancy * 10 * dt) * drag;
+        F[vi] = (F[vi] + (Math.random() - 0.5) * diffusion) * drag;
+        F[vi + 1] = (F[vi + 1] - element.buoyancy * rise) * drag;
     }
 }
 
@@ -322,6 +503,13 @@ export function updateStreaming(terrain, zone = null) {
     }
 }
 
+// Partículas guardadas fuera de la zona simulada (para el benchmark)
+export function frozenCount() {
+    let n = 0;
+    for (const list of frozen.values()) n += list.length;
+    return n;
+}
+
 // -------------------------------------
 // RENDER
 // -------------------------------------
@@ -380,6 +568,11 @@ const layerList = [];                     // las mismas capas, sin huecos
 const GAS_SCALE = 1.15;      // los gases se ven un poco más grandes
 const POWDER_SIZE = 7;
 
+// Tamaño visual del sprite según el radio físico (8 px = 1)
+function radiusScale() {
+    return RADIUS_PX / 8;
+}
+
 // Una capa por elemento: el contenedor y su reserva de sprites. Los
 // sprites NO se crean ni se destruyen cada frame: el sprite k de la
 // reserva siempre ocupa el lugar k del contenedor.
@@ -400,16 +593,41 @@ function createLayer(kind, alpha) {
     // desaparecía según dónde estuviera la cámara.
     const area = new Rectangle(0, 0, 0, 0);
     container.filterArea = area;
+    const baseScale = powder ? POWDER_SIZE : kind === KIND_GAS ? GAS_SCALE : 1;
     return {
         container,
         area,
+        kind,
         x0: 0, y0: 0, x1: 0, y1: 0,
         pool: [],
         used: 0,
         texture: powder ? SQUARE_TEX : CIRCLE_TEX,
-        scale: powder ? POWDER_SIZE : kind === KIND_GAS ? GAS_SCALE : 1,
+        baseScale,
+        scale: baseScale,
+        baseAlpha: alpha,
         alpha
     };
+}
+
+// Tamaño visual (menú -> Partículas). Cambia los sprites ya creados.
+function setVisualSizes(liquid = 1, powder = 1, gas = 1, gasOpacity = 1) {
+    const r = radiusScale();
+    for (const layer of layerList) {
+        const mult = layer.kind === KIND_POWDER ? powder : layer.kind === KIND_GAS ? gas : liquid;
+        const scale = layer.baseScale * mult * r;
+        const alpha = layer.kind === KIND_GAS ? Math.min(1, layer.baseAlpha * gasOpacity) : layer.alpha;
+        if (scale === layer.scale && alpha === layer.alpha) continue;
+        layer.scale = scale;
+        layer.alpha = alpha;
+        for (const p of layer.pool) {
+            p.scaleX = scale;
+            p.scaleY = scale;
+            p.alpha = alpha;
+        }
+        // La escala es una propiedad "estática" del ParticleContainer:
+        // hay que avisarle que la vuelva a subir a la GPU
+        layer.container.update();
+    }
 }
 
 function layerSprite(layer, k) {
@@ -449,6 +667,8 @@ for (const kind of DRAW_ORDER) {
         const view = layer.container;
 
         if (kind === KIND_LIQUID) {
+            // metaballs.js elige el estilo pixel art según el líquido
+            view.liquidKey = element.key;
             liquidGraphics.push(view);
         } else if (kind === KIND_GAS) {
             // Desenfoque propio (ver metaballs.js: el BlurFilter de Pixi
@@ -487,9 +707,19 @@ export function setRenderBounds(x0, y0, x1, y1) {
 // de la partícula (los filtros suman su propio padding para el blur)
 const AREA_MARGIN = 12;
 
+// Cuántas partículas se dibujaron en el último frame (benchmark)
+let lastDrawn = 0;
+
 // Se ejecuta CADA FRAME, una vez por partícula: acá adentro solo hay
 // números, lecturas de arrays y variables ya creadas.
-export function renderParticles() {
+//
+// ahead: segundos desde el último paso de física (0 a 1/60). La física
+// corre a 60 pasos fijos por segundo, pero con un monitor de 144/240 Hz
+// se dibujan 2-4 frames por paso: sin esto las partículas avanzan "a
+// saltos" de 60 Hz. Se proyecta cada una con su velocidad
+// (posición + velocidad * ahead): se mueven suave a cualquier FPS sin
+// cambiar la simulación.
+export function renderParticles(ahead = 0) {
     for (let g = 0; g < layerList.length; g++) {
         const layer = layerList[g];
         layer.used = 0;
@@ -501,10 +731,13 @@ export function renderParticles() {
 
     const F = Box2D.HEAPF32;
     const U = Box2D.HEAPU8;
+    const t = tune.smoothing ? Math.max(0, Math.min(ahead, 1 / 30)) : 0;
+    let drawn = 0;
 
     for (let s = 0; s < 2; s++) {
         const v = view(s);
         const pos = v.pos;
+        const vel = v.vel;
         const col = v.col;
 
         for (let i = 0; i < v.count; i++) {
@@ -513,10 +746,12 @@ export function renderParticles() {
             const kind = KIND[id];
             if (kind === KIND_NONE) continue;
 
-            const x = F[pos + i * 2] * METER;
+            const i2 = i * 2;
+            const x = (F[pos + i2] + F[vel + i2] * t) * METER;
             if (x < viewX0 || x > viewX1) continue;
-            const y = F[pos + i * 2 + 1] * METER;
+            const y = (F[pos + i2 + 1] + F[vel + i2 + 1] * t) * METER;
             if (y < viewY0 || y > viewY1) continue;
+            drawn++;
 
             const layer = layerById[id];
             const sprite = layerSprite(layer, layer.used++);
@@ -534,6 +769,8 @@ export function renderParticles() {
                 : DRAW_COLOR[id];
         }
     }
+
+    lastDrawn = drawn;
 
     // El sprite k siempre está en el lugar k: solo cambia cuántos hay
     for (let g = 0; g < layerList.length; g++) {
@@ -735,6 +972,25 @@ export function getFluidLights(playerX, playerY) {
 
 export function getParticleCount() {
     return particleCount();
+}
+
+// Números para el benchmark (todo barato: contadores que ya existen)
+const statsOut = {
+    dense: 0, gas: 0, drawn: 0, frozen: 0,
+    maxDense: 0, maxGas: 0,
+    contacts: 0, bodyContacts: 0
+};
+
+export function getParticleStats() {
+    statsOut.dense = SYSTEMS[0].GetParticleCount();
+    statsOut.gas = SYSTEMS[1].GetParticleCount();
+    statsOut.drawn = lastDrawn;
+    statsOut.frozen = frozenCount();
+    statsOut.maxDense = MAX_COUNT[0];
+    statsOut.maxGas = MAX_COUNT[1];
+    statsOut.contacts = SYSTEMS[0].GetContactCount() + SYSTEMS[1].GetContactCount();
+    statsOut.bodyContacts = SYSTEMS[0].GetBodyContactCount() + SYSTEMS[1].GetBodyContactCount();
+    return statsOut;
 }
 
 // Borrar TODAS las partículas (reinicio de la partida). LiquidFun las

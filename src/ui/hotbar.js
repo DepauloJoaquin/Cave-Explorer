@@ -11,6 +11,7 @@
 // =====================================================================
 
 import { TOOLS } from '../tools/tools.js';
+import { sound } from '../audio/sound.js';
 
 const DEFAULT_SLOTS = [
     'element:lava',     // 1
@@ -41,6 +42,7 @@ const SHORT = {
     'element:dry_ice': 'H. seco',
     'element:ore': 'Veta',
     'explosion': 'Granada',
+    'shotgun': 'Escopeta',
     'erase': 'Desintegr.'
 };
 
@@ -111,6 +113,9 @@ export class Hotbar {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'hotbar-slot';
+            // Elegir la habilidad ya suena ('select' en main.js)
+            button.dataset.sound = 'none';
+            button.dataset.hover = 'on';
             button.style.setProperty('--slot-color', tool?.color ?? '#34506a');
             button.title = tool ? `${tool.name} (tecla ${KEYS[k]})` : `Vacía (Shift + ${KEYS[k]} para guardar)`;
             button.innerHTML = `
@@ -139,6 +144,7 @@ export class Hotbar {
         this.save();
         this.render();
         this.pulse(index);
+        sound.play('ui_save', { pitch: 0.9 + index * 0.025 });
     }
 
     pulse(index) {

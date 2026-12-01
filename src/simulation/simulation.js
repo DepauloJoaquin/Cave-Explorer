@@ -16,8 +16,8 @@
 // =====================================================================
 
 import { Box2D, METER } from '../physics/world.js';
-import { byId, byKey, AMBIENT } from '../elements/elements.js';
-import { REACTION_MAP } from '../elements/reactions.js';
+import { byId, byKey, AMBIENT, ELEMENTS } from '../elements/elements.js';
+import { REACTION_ENTRIES, REACTION_INDEX } from '../elements/reactions.js';
 import {
     view,
     spawnParticle,
@@ -28,12 +28,14 @@ import {
     particleFlags,
     RADIUS_PX
 } from '../fluids/particles.js';
-import { CELL_SIZE, MATERIAL } from '../terrain/config.js';
+import { CELL_SIZE, CHUNK_CELLS, MATERIAL } from '../terrain/config.js';
 import { cellKey, cellFromKey ,chunkId} from '../terrain/terrainManager.js';
 
-const CONTACT = RADIUS_PX * 2 + 1;
-const CONTACT2 = CONTACT * CONTACT;
-const GRID = CONTACT;
+// Distancias de contacto según el radio de las partículas. Son "let"
+// porque el radio se puede cambiar desde el menú (ver updateContactRadius).
+let CONTACT = RADIUS_PX * 2 + 1;
+let CONTACT2 = CONTACT * CONTACT;
+let GRID = CONTACT;
 
 // Constantes de transferencia de calor
 const K_PP = 6;            // partícula - partícula
@@ -48,18 +50,45 @@ const CELLS_PER_PARTICLE = 2;
 const MIN_TEMP = -273;
 const MAX_TEMP = 3500;
 
-const SAMPLE_DIST = RADIUS_PX + 2;
+let SAMPLE_DIST = RADIUS_PX + 2;
 const SAMPLE = [
     [SAMPLE_DIST, 0], [-SAMPLE_DIST, 0],
     [0, SAMPLE_DIST], [0, -SAMPLE_DIST]
 ];
+
+// Recalcular las distancias de contacto después de cambiar el radio
+// (particles.js -> setParticleRadius; RADIUS_PX es un binding vivo)
+export function updateContactRadius() {
+    CONTACT = RADIUS_PX * 2 + 1;
+    CONTACT2 = CONTACT * CONTACT;
+    GRID = CONTACT;
+    SAMPLE_DIST = RADIUS_PX + 2;
+    SAMPLE[0][0] = SAMPLE_DIST;
+    SAMPLE[1][0] = -SAMPLE_DIST;
+    SAMPLE[2][1] = SAMPLE_DIST;
+    SAMPLE[3][1] = -SAMPLE_DIST;
+}
 const NEIGHBORS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const PLACE_ORDER = [
     [0, 0], [0, 1], [1, 0], [-1, 0], [0, -1],
     [1, 1], [-1, 1], [1, -1], [-1, -1]
 ];
 
-const WET = new Set([byKey.water.id, byKey.brine.id]);
+// OPTIMIZACIÓN: tablas planas por id de elemento (los bucles calientes
+// leen esto en vez de byId[id].cond, un Set o un Map)
+const IS_WET = new Uint8Array(256);
+IS_WET[byKey.water.id] = 1;
+IS_WET[byKey.brine.id] = 1;
+const COND = new Float32Array(256);
+const CAP = new Float32Array(256).fill(1);
+for (const e of ELEMENTS) {
+    COND[e.id] = e.cond ?? 0;
+    CAP[e.id] = e.cap ?? 1;
+}
+
+// Grilla espacial con arrays planos: tope de celdas (si las partículas
+// estuvieran repartidas en un área enorme, se usa el Map de respaldo)
+const MAX_GRID_CELLS = 1 << 21;
 
 function happens(rate, dt) {
     return Math.random() < 1 - Math.exp(-rate * dt);
@@ -100,6 +129,7 @@ export class Simulation {
         this.spawnCarry = 0;
         this.cellValues = new Float64Array(1024);
         this.useOptimizedBuffer = true;
+        this.useFlatGrid = true;
         this.lastThermalCellCount = 0;
         this.lastNeighborChecks = 0;
         // Contadores que main.js lee para los sonidos de reacciones
@@ -154,6 +184,15 @@ export class Simulation {
 
         const { X, Y, T, D, L, NT, E, NE, S, I, FL, NEXT, GX, GY } = this;
 
+        // Tiempos de cada etapa para el monitor de rendimiento (F10)
+        const bench = this.benchmark;
+        let tStage = performance.now();
+        const stage = (name) => {
+            const now = performance.now();
+            bench.add(name, now - tStage);
+            tStage = now;
+        };
+
         // 1. Leer partículas
         let n = 0;
 
@@ -180,72 +219,45 @@ export class Simulation {
             }
         }
 
-        // 2. Grilla espacial
-        const grid = this.grid;
-        grid.clear();
+        stage('Sim - Lectura');
 
-        for (let k = 0; k < n; k++) {
-        const gx = Math.floor(X[k] / GRID);
-        const gy = Math.floor(Y[k] / GRID);
-
-        GX[k] = gx;
-        GY[k] = gy;
-
-        const key = gridKey(gx, gy);
-
-        const head = grid.get(key);
-
-        NEXT[k] = head === undefined ? -1 : head;
-        grid.set(key, k);
-        }
-
-        
- // 3. Partícula - partícula
-    this.benchmark.measure('Sim - Particulas', () => {
-
-    for (let k = 0; k < n; k++) {
-
-        const gx = GX[k];
-        const gy = GY[k];
-
-        for (let dy = -1; dy <= 1; dy++) {
-            for (let dx = -1; dx <= 1; dx++) {
-
-                let j = grid.get(
-                    gridKey(gx + dx, gy + dy)
-                );
-
-                if (j === undefined) continue;
-
-                while (j !== -1) {
-                    if (j > k) {
-                        this.pair(k, j, dt);
-                    }
-
-                    j = NEXT[j];
-                }
-            }
-        }
-    }
-});
-
+        // 2 y 3. Grilla espacial + partícula-partícula
+        // useFlatGrid = false: grilla con Map (para comparar A/B)
+        if (!this.useFlatGrid || !this.pairsFlat(n, dt)) this.pairsMap(n, dt);
+        stage('Sim - Particulas');
 
         // 4. Partícula - celda
+        // OPTIMIZACIÓN: el chunk de la última consulta se recuerda (las 4
+        // muestras de una partícula casi siempre caen en el mismo chunk):
+        // ahorra 4 Map.get por partícula
+        const chunkIndex = terrain.chunkIndex;
+        let lastChunkKey = -1;
+        let lastChunk = null;
+
         for (let k = 0; k < n; k++) {
             if (NE[k] !== -1) continue;
 
             const ek = byId[E[k]];
             let lastKey = -1;
 
-            for (const [ox, oy] of SAMPLE) {
-                const cx = Math.floor((X[k] + ox) / CELL_SIZE);
-                const cy = Math.floor((Y[k] + oy) / CELL_SIZE);
+            for (let sIdx = 0; sIdx < 4; sIdx++) {
+                const smp = SAMPLE[sIdx];
+                const cx = Math.floor((X[k] + smp[0]) / CELL_SIZE);
+                const cy = Math.floor((Y[k] + smp[1]) / CELL_SIZE);
                 const ck = cellKey(cx, cy);
 
                 if (ck === lastKey) continue;
                 lastKey = ck;
 
-                const mat = terrain.getLoadedCell(cx, cy);
+                const chX = Math.floor(cx / CHUNK_CELLS);
+                const chY = Math.floor(cy / CHUNK_CELLS);
+                const chKey = chunkId(chX, chY);
+                if (chKey !== lastChunkKey) {
+                    lastChunkKey = chKey;
+                    lastChunk = chunkIndex.get(chKey) ?? null;
+                }
+                if (!lastChunk) continue;
+                const mat = lastChunk.materials[(cy - chY * CHUNK_CELLS) * CHUNK_CELLS + (cx - chX * CHUNK_CELLS)];
                 if (mat <= 0) continue;
 
                 const ec = byId[mat];
@@ -265,7 +277,8 @@ export class Simulation {
                 }
 
                 // Reacción por contacto
-                const entry = REACTION_MAP.get(E[k] * 256 + mat);
+                const ri = REACTION_INDEX[E[k] * 256 + mat];
+                const entry = ri >= 0 ? REACTION_ENTRIES[ri] : null;
 
                 if (entry && happens(entry.r.rate, dt)) {
                     const r = entry.r;
@@ -281,6 +294,8 @@ export class Simulation {
                 }
             }
         }
+
+        stage('Sim - Celdas');
 
         // 5. Ambiente, cambios de fase y desaparición
         for (let k = 0; k < n; k++) {
@@ -341,6 +356,8 @@ export class Simulation {
             }
         }
 
+        stage('Sim - Fases');
+
         // 6. Escribir resultados
         for (let k = 0; k < n; k++) {
             const v = views[S[k]];
@@ -400,53 +417,147 @@ export class Simulation {
             this.spawnQueue.push({ element: out, x: X[k], y: Y[k], temp: NT[k], vx, vy });
         }
 
+        stage('Sim - Escritura');
+
         // 7. Calor de las celdas
-        this.benchmark.measure('Sim - Terreno termico', () => {
         this.updateCells(dt);
-        });
+        stage('Sim - Terreno termico');
 
         // 8. Partículas nuevas y explosiones
         this.flushSpawns();
 
         for (const ex of this.explosions) {
             this.applyImpulse(ex.x, ex.y, 20 * ex.power, ex.power * 3);
-            terrain.destroyCircle(ex.x, ex.y, ex.power * 4);
-            // Aviso para sonido y daño a enemigos/jugador (main.js)
+            // Aviso para sonido, efecto y daño (main.js). Antes de romper
+            // el terreno: el efecto apoya su base de polvo en la superficie
             this.onExplosion?.(ex.x, ex.y, ex.power);
+            terrain.destroyCircle(ex.x, ex.y, ex.power * 4);
         }
 
         this.explosions.length = 0;
     }
 
+    // Grilla con arrays planos (sin Map): cada celda de la grilla es una
+    // lista enlazada (HEAD -> NEXT). Se recorre MEDIA vecindad (la propia
+    // celda y 4 vecinas hacia adelante) así cada par se mira una sola vez.
+    // Antes: Map.set por partícula + 9 Map.get por partícula y cada par
+    // visitado dos veces. Devuelve false si el área es demasiado grande.
+    pairsFlat(n, dt) {
+        if (n < 2) return true;
+        const { X, Y, NEXT, GX } = this;
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (let k = 0; k < n; k++) {
+            const x = X[k];
+            const y = Y[k];
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+        }
+        const gx0 = Math.floor(minX / GRID);
+        const gy0 = Math.floor(minY / GRID);
+        const gw = Math.floor(maxX / GRID) - gx0 + 2;   // +1 de margen a la derecha
+        const gh = Math.floor(maxY / GRID) - gy0 + 2;   // +1 de margen abajo
+        const cells = gw * gh;
+        if (cells > MAX_GRID_CELLS) return false;
+
+        if (!this.heads || this.heads.length < cells) this.heads = new Int32Array(Math.max(cells, 4096));
+        const HEAD = this.heads;
+        HEAD.fill(-1, 0, cells);
+
+        for (let k = 0; k < n; k++) {
+            const c = (Math.floor(X[k] / GRID) - gx0) + (Math.floor(Y[k] / GRID) - gy0) * gw;
+            GX[k] = c;
+            NEXT[k] = HEAD[c];
+            HEAD[c] = k;
+        }
+
+        const c2 = CONTACT2;
+        for (let k = 0; k < n; k++) {
+            const c = GX[k];
+            const xk = X[k];
+            const yk = Y[k];
+            // Misma celda: solo las que se insertaron antes (cada par una vez)
+            for (let j = NEXT[k]; j !== -1; j = NEXT[j]) {
+                const dx = X[j] - xk;
+                const dy = Y[j] - yk;
+                if (dx * dx + dy * dy <= c2) this.pair(k, j, dt);
+            }
+            // Vecinas hacia adelante: derecha, abajo-izquierda, abajo, abajo-derecha
+            for (let o = 0; o < 4; o++) {
+                const cc = o === 0 ? c + 1 : c + gw + o - 2;
+                for (let j = HEAD[cc]; j !== -1; j = NEXT[j]) {
+                    const dx = X[j] - xk;
+                    const dy = Y[j] - yk;
+                    if (dx * dx + dy * dy <= c2) this.pair(k, j, dt);
+                }
+            }
+        }
+        return true;
+    }
+
+    // Respaldo con Map (área enorme): la versión original
+    pairsMap(n, dt) {
+        const { X, Y, NEXT, GX, GY } = this;
+        const grid = this.grid;
+        grid.clear();
+        for (let k = 0; k < n; k++) {
+            const gx = Math.floor(X[k] / GRID);
+            const gy = Math.floor(Y[k] / GRID);
+            GX[k] = gx;
+            GY[k] = gy;
+            const key = gridKey(gx, gy);
+            const head = grid.get(key);
+            NEXT[k] = head === undefined ? -1 : head;
+            grid.set(key, k);
+        }
+        for (let k = 0; k < n; k++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    let j = grid.get(gridKey(GX[k] + dx, GY[k] + dy));
+                    if (j === undefined) continue;
+                    while (j !== -1) {
+                        if (j > k) {
+                            const ddx = X[j] - X[k];
+                            const ddy = Y[j] - Y[k];
+                            if (ddx * ddx + ddy * ddy <= CONTACT2) this.pair(k, j, dt);
+                        }
+                        j = NEXT[j];
+                    }
+                }
+            }
+        }
+    }
+
+    // Dos partículas que se tocan (la distancia ya la comprobó quien llama)
     pair(k, j, dt) {
         const { X, Y, T, D, E, NE, FL } = this;
-        const ddx = X[j] - X[k];
-        const ddy = Y[j] - Y[k];
-
-        if (ddx * ddx + ddy * ddy > CONTACT2) return;
-
-        const ek = byId[E[k]];
-        const ej = byId[E[j]];
+        const ik = E[k];
+        const ij = E[j];
 
         // Calor
         const diff = T[j] - T[k];
 
         if (diff > 0.3 || diff < -0.3) {
-            let f = K_PP * Math.min(ek.cond, ej.cond) * dt;
+            const ck = CAP[ik];
+            const cj = CAP[ij];
+            let f = K_PP * Math.min(COND[ik], COND[ij]) * dt;
             if (f > MAX_FRACTION) f = MAX_FRACTION;
-            const hc = ek.cap * ej.cap / (ek.cap + ej.cap);
-            const q = f * diff * hc;
-            D[k] += q / ek.cap;
-            D[j] -= q / ej.cap;
+            const q = f * diff * (ck * cj / (ck + cj));
+            D[k] += q / ck;
+            D[j] -= q / cj;
         }
 
-        if (WET.has(E[j])) FL[k] |= 1;
-        if (WET.has(E[k])) FL[j] |= 1;
+        if (IS_WET[ij]) FL[k] |= 1;
+        if (IS_WET[ik]) FL[j] |= 1;
 
         // Reacción
-        const entry = REACTION_MAP.get(E[k] * 256 + E[j]);
-
-        if (!entry || NE[k] !== -1 || NE[j] !== -1) return;
+        const ri = REACTION_INDEX[ik * 256 + ij];
+        if (ri < 0 || NE[k] !== -1 || NE[j] !== -1) return;
+        const entry = REACTION_ENTRIES[ri];
         if (!happens(entry.r.rate, dt)) return;
 
         const r = entry.r;
@@ -582,7 +693,10 @@ updateCells(dt) {
     // -------------------------------------
 
     
-    const keys = [];
+    // OPTIMIZACIÓN: arrays y Map reutilizados entre ticks (antes se creaban
+    // en cada tick, y cellFromKey devolvía un array nuevo por celda)
+    const keys = this.keysBuf ?? (this.keysBuf = []);
+    keys.length = 0;
 
     // Recorrer solo los chunks actualmente cargados
     for (const chunk of terrain.chunkIndex.values()) {
@@ -630,7 +744,8 @@ updateCells(dt) {
         values = new Float64Array(keys.length);
     }
 
-    const adds = new Map();
+    const adds = this.addsBuf ?? (this.addsBuf = new Map());
+    adds.clear();
 
     let neighborChecks = 0;
 
@@ -642,7 +757,8 @@ updateCells(dt) {
 
         const key = keys[idx];
         const tc = temps.get(key);
-        const [cx, cy] = cellFromKey(key);
+        const cx = Math.floor(key / 2097152) - 1048576;      // = cellFromKey, sin array
+        const cy = key - (cx + 1048576) * 2097152 - 1048576;
 
         const mat = terrain.getLoadedCell(cx, cy);
 
@@ -668,7 +784,9 @@ updateCells(dt) {
             Math.min(1, CELL_AMBIENT * dt);
 
         // Revisar los cuatro vecinos
-        for (const [dx, dy] of NEIGHBORS4) {
+        for (let nIdx = 0; nIdx < 4; nIdx++) {
+            const dx = NEIGHBORS4[nIdx][0];
+            const dy = NEIGHBORS4[nIdx][1];
 
             neighborChecks++;
 
@@ -734,7 +852,8 @@ updateCells(dt) {
     for (let idx = 0; idx < keys.length; idx++) {
 
         const key = keys[idx];
-        const [cx, cy] = cellFromKey(key);
+        const cx = Math.floor(key / 2097152) - 1048576;
+        const cy = key - (cx + 1048576) * 2097152 - 1048576;
 
         let t = values[idx];
 
@@ -804,10 +923,8 @@ updateCells(dt) {
         // Transformar material si cambia de fase
         if (phase) {
 
-            const center = [
-                (cx + 0.5) * CELL_SIZE,
-                (cy + 0.5) * CELL_SIZE
-            ];
+            const centerX = (cx + 0.5) * CELL_SIZE;
+            const centerY = (cy + 0.5) * CELL_SIZE;
 
             this.transformCell(
                 cx,
@@ -818,16 +935,16 @@ updateCells(dt) {
 
             this.extras(
                 phase.extra,
-                center[0],
-                center[1],
+                centerX,
+                centerY,
                 t
             );
 
             if (phase.explode) {
 
                 this.explosions.push({
-                    x: center[0],
-                    y: center[1],
+                    x: centerX,
+                    y: centerY,
                     power: phase.explode
                 });
             }

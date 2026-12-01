@@ -3,6 +3,7 @@
 // herramientas o elementos nuevos.
 
 import { TOOLS, TOOL_GROUPS } from '../tools/tools.js';
+import { sound } from '../audio/sound.js';
 
 export class ToolPanel {
     constructor(root) {
@@ -15,7 +16,7 @@ export class ToolPanel {
         panel.innerHTML = `
             <header class="tool-header">
                 <b>HERRAMIENTAS</b>
-                <button class="tool-collapse" type="button" title="Mostrar u ocultar (T)">–</button>
+                <button class="tool-collapse" type="button" title="Mostrar u ocultar (T)" data-sound="none" data-hover="on">–</button>
             </header>
             <div class="tool-body">
                 <div class="tool-active">
@@ -50,6 +51,9 @@ export class ToolPanel {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'tool-button';
+                // Elegir un elemento ya suena ('select' en main.js)
+                button.dataset.sound = 'none';
+                button.dataset.hover = 'on';
                 button.title = tool.description ?? tool.name;
                 button.style.setProperty('--tool-color', tool.color);
                 button.innerHTML = `<span class="tool-dot">${tool.icon ?? ''}</span><span>${tool.name}</span>`;
@@ -101,6 +105,9 @@ export class ToolPanel {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'tool-button';
+        // Suena en set() (así también suena con la tecla de atajo)
+        button.dataset.sound = 'none';
+        button.dataset.hover = 'on';
         button.title = `${label} (tecla ${key.toUpperCase()})`;
         button.style.setProperty('--tool-color', color);
         button.innerHTML =
@@ -109,6 +116,7 @@ export class ToolPanel {
         const set = (value) => {
             enabled = value;
             button.classList.toggle('active', enabled);
+            sound.play(enabled ? 'ui_toggle_on' : 'ui_toggle_off');
             onChange(enabled);
         };
 
@@ -123,6 +131,8 @@ export class ToolPanel {
 
     toggle() {
         this.panel.classList.toggle('collapsed');
+        // Abrir: un poco más agudo; cerrar: más grave
+        sound.play('ui_panel', { pitch: this.panel.classList.contains('collapsed') ? 0.85 : 1.1 });
         this.panel.querySelector('.tool-collapse').textContent =
             this.panel.classList.contains('collapsed') ? '+' : '–';
     }

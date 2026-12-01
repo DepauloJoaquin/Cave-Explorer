@@ -118,5 +118,17 @@
     "loop": true,
     "pivotX": 30,
     "pivotY": 0
+  },
+  "torch": {
+    "file": "torch.png",
+    "source": "fire/torch",
+    "frameW": 49,
+    "frameH": 98,
+    "cols": 8,
+    "frames": 30,
+    "fps": 15,
+    "loop": true,
+    "pivotX": 25,
+    "pivotY": 82
   }
 }

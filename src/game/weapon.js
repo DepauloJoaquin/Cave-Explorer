@@ -15,20 +15,30 @@
 
 import { Graphics } from 'pixi.js';
 import { METER } from '../physics/world.js';
-import { spawnParticle } from '../fluids/particles.js';
+import { spawnParticle, shotImpulse, shotHit } from '../fluids/particles.js';
 import { CELL_SIZE } from '../terrain/config.js';
 import { byId } from '../elements/elements.js';
 import { sound } from '../audio/sound.js';
 import { vfx } from './vfx.js';
+import { settings } from '../core/settings.js';
 
-const BEAM_RANGE = 230;
+// Todos los disparos (rayos, cortador, bloques, granadas, chorros)
+// terminan en la mira: ver aimTarget() y launch()
 
-// Cortador de roca (click izquierdo)
+// ARMAS DEL CLICK IZQUIERDO (se cambian con X):
+//   shotgun  escopeta: perdigones en abanico + bombeo antes del próximo tiro
+//   ar15     fusil: balas de a una, automático (el disparo de siempre)
+export const GUNS = [
+    { id: 'shotgun', name: 'Escopeta' },
+    { id: 'ar15', name: 'AR15' }
+];
+
+// AR15 (click izquierdo)
 const DIG_RATE = 9;        // disparos por segundo
 const DIG_SPEED = 780;     // px/s
-const DIG_RANGE = 420;     // alcance (px)
 const DIG_RADIUS = 13;     // agujero que hace cada disparo (px)
 const DIG_DAMAGE = 7;      // daño a las criaturas
+const MUZZLE_FLASH_TIME = 0.07; // duración del destello de luz al disparar (s)
 
 const STREAM_SPEED = { liquid: 7.5, powder: 6.5, gas: 3.6 };
 
@@ -41,6 +51,68 @@ function shootSound(element) {
 }
 
 const STREAM_FREQ = { liquid: 1300, powder: 3200, gas: 700 };
+
+// Sonido al romper cada material (src/assets/sfx/break_*.wav).
+// pitch: el hielo seco suena un poco más agudo, el granito no tiene
+// propio (usa "dig", el de la roca)
+const BREAK_SOUND = {
+    glass: { name: 'break_glass' },
+    crystal: { name: 'break_crystal' },
+    ice: { name: 'break_ice' },
+    dry_ice: { name: 'break_ice', pitch: 1.15 },
+    wood: { name: 'break_wood' },
+    iron: { name: 'break_metal' },
+    ore: { name: 'break_metal', pitch: 0.85, volume: 0.7 },
+    obsidian: { name: 'break_obsidian' }
+};
+
+function playBreak(element, x, y, volume = 1) {
+    const b = BREAK_SOUND[element?.key];
+    if (!b) return false;
+    sound.play(b.name, {
+        x, y,
+        volume: volume * (b.volume ?? 1),
+        pitch: (b.pitch ?? 1) * (0.92 + Math.random() * 0.16)
+    });
+    return true;
+}
+
+// Potencia de los láseres (cortador y rayos) según el pincel:
+// 24 px = 1 (normal), 8 px = 0.33, 96 px = 4. Más potencia = rayo más
+// grueso, agujeros más grandes, más daño y sonido más grave.
+const laserPower = (radius) => Math.max(0.33, Math.min(4, radius / 24));
+const laserRate = (power) => Math.max(0.72, Math.min(1.3, 1.12 - (power - 1) * 0.13));
+
+// Escopeta: perdigones que rompen un poco de roca; la dispersión
+// depende del pincel (chico = concentrado, grande = abanico)
+const SHOTGUN_COOLDOWN = 0.85;  // bombeo entre disparo y disparo (s)
+const SHOTGUN_PELLETS = 9;
+const PELLET_SPEED = 1500;      // px/s
+const PELLET_DAMAGE = 8;        // por perdigón
+const PELLET_DIG = 4.5;         // agujero de cada perdigón en la roca (px)
+// Ángulo total del abanico (radianes): pincel 8 -> ~2°, pincel 96 -> ~37°
+export const shotgunSpread = (radius) => 0.035 + (Math.max(8, Math.min(96, radius)) - 8) / 88 * 0.6;
+
+// Empuje a los líquidos que atraviesa cada bala (m/s, agua = 1; ver
+// SHOT_RESPONSE en particles.js: la lava se mueve mucho menos)
+const SHOT_PUSH_PELLET = 2.2;
+const SHOT_PUSH_BULLET = 3.4;
+
+// Alcance máximo de cualquier disparo (la mira casi nunca está más lejos)
+const MAX_AIM = 1200;
+// Gravedad de las partículas de LiquidFun en px/s² (world.js: 10 m/s²)
+const PARTICLE_GRAVITY = 10 * METER;
+
+// Tiro hacia la mira: velocidad inicial para ir de (x0, y0) a (x1, y1)
+// con esa gravedad, tardando lo que tardaría en línea recta a `speed`.
+// Devuelve { vx, vy, time }. Con gravedad 0 es un tiro recto.
+function aimShot(x0, y0, x1, y1, speed, gravity) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const dist = Math.hypot(dx, dy);
+    const time = Math.max(0.03, dist / speed);
+    return { vx: dx / time, vy: dy / time - 0.5 * gravity * time, time };
+}
 
 export class Weapon {
     constructor({ player, sim, terrain, enemies, layer }) {
@@ -60,19 +132,38 @@ export class Weapon {
         this.beamPhase = 0;
 
         this.digCooldown = 0;
+        // Arma del click izquierdo: la última elegida (por defecto el AR15)
+        this.gun = settings.leftGun === 'shotgun' ? 'shotgun' : 'ar15';
         this.cutting = false;
         this.debris = [];
         this.lastImpact = null;
+        this.pending = [];
     }
 
     reset() {
         this.projectiles.length = 0;
         this.debris.length = 0;
+        this.pending.length = 0;
         this.lastImpact = null;
         this.graphics.clear();
         this.carry = 0;
         this.cooldown = 0;
         this.shake = 0;
+    }
+
+    // Cambiar el arma del click izquierdo ('shotgun' | 'ar15');
+    // sin argumento, pasa a la otra
+    setGun(id) {
+        const next = id ?? (this.gun === 'shotgun' ? 'ar15' : 'shotgun');
+        if (next === this.gun) return;
+        this.gun = next;
+        this.digCooldown = Math.max(this.digCooldown, 0.25);
+        if (next === 'shotgun') sound.play('gun_pump', { pitch: 1.05 });
+        else sound.play('ui_select');
+    }
+
+    get gunName() {
+        return GUNS.find((g) => g.id === this.gun)?.name ?? '';
     }
 
     setTool(tool) {
@@ -87,6 +178,7 @@ export class Weapon {
         if (!tool) return 'none';
         if (tool.element) return tool.element.state === 'solid' ? 'bolt' : 'stream';
         if (tool.id === 'explosion') return 'grenade';
+        if (tool.id === 'shotgun') return 'shotgun';
         if (tool.id === 'heat' || tool.id === 'cold' || tool.id === 'erase') return 'beam';
         return 'none';
     }
@@ -99,6 +191,7 @@ export class Weapon {
 
         this.cooldown -= dt;
         this.digCooldown -= dt;
+        this.muzzleFlash = Math.max(0, (this.muzzleFlash ?? 0) - dt);
         this.shake = Math.max(0, this.shake - dt * 3);
 
         const player = this.player;
@@ -108,21 +201,41 @@ export class Weapon {
         let streaming = false;
         let beam = null;
 
-        // ---- Click izquierdo: cortador de roca ----
-        this.cutting = canFire && digging;
+        // ---- Click izquierdo: escopeta o AR15 ----
+        this.cutting = canFire && digging && this.gun === 'ar15';
         if (this.cutting) {
             this.drawCutterFlame();
             while (this.digCooldown <= 0) {
-                this.fireDig();
+                this.fireDig(radius);
                 this.digCooldown += 1 / DIG_RATE;
+            }
+        } else if (canFire && digging && this.gun === 'shotgun') {
+            // Manteniendo el click: dispara de nuevo apenas termina el bombeo
+            if (this.digCooldown <= 0) {
+                this.fireShotgun(radius);
+                this.digCooldown = SHOTGUN_COOLDOWN;
             }
         } else if (this.digCooldown < 0) {
             this.digCooldown = 0;
         }
-        sound.loop('cutter', this.cutting ? 1 : 0);
+        const power = laserPower(radius);
+
+        // Sonidos encadenados (bombeo y cartucho de la escopeta): se
+        // cuentan con el tiempo del juego, así en pausa también esperan
+        for (let k = this.pending.length - 1; k >= 0; k--) {
+            const ev = this.pending[k];
+            ev.t -= dt;
+            if (ev.t <= 0) {
+                this.pending.splice(k, 1);
+                ev.run();
+            }
+        }
 
         if (canFire && firing) {
-            if (kind === 'stream') {
+            if (kind === 'shotgun' && this.cooldown <= 0 && pressed) {
+                this.fireShotgun(radius);
+                this.cooldown = SHOTGUN_COOLDOWN;
+            } else if (kind === 'stream') {
                 this.fireStream(dt, radius);
                 streaming = true;
             } else if (kind === 'bolt' && this.cooldown <= 0) {
@@ -132,7 +245,7 @@ export class Weapon {
                 this.fireGrenade(radius);
                 this.cooldown = 0.35;
             } else if (kind === 'beam') {
-                beam = this.fireBeam(dt);
+                beam = this.fireBeam(dt, radius);
             }
         }
 
@@ -140,9 +253,18 @@ export class Weapon {
 
         const element = this.tool?.element;
         sound.loop('stream', streaming ? 1 : 0, { freq: element ? STREAM_FREQ[element.state] : 1000 });
-        sound.loop('beam_heat', beam === 'heat' ? 1 : 0);
-        sound.loop('beam_cold', beam === 'cold' ? 1 : 0);
-        sound.loop('beam_erase', beam === 'erase' ? 1 : 0);
+        const beamLevel = Math.min(1.3, 0.75 + power * 0.25);
+        const beamOpts = { rate: laserRate(power) };
+        sound.loop('beam_heat', beam === 'heat' ? beamLevel : 0, beamOpts);
+        sound.loop('beam_cold', beam === 'cold' ? beamLevel : 0, beamOpts);
+        sound.loop('beam_erase', beam === 'erase' ? beamLevel : 0, beamOpts);
+        // Encendido del rayo: chispazo al empezar (o al cambiar de rayo)
+        if (beam && beam !== this.lastBeam) {
+            const base = beam === 'cold' ? 1.2 : beam === 'heat' ? 0.85 : 1;
+            sound.play('beam_zap', { pitch: base * laserRate(power) });
+            if (power > 1.6) sound.play('laser_heavy', { volume: 0.6, pitch: laserRate(power) });
+        }
+        this.lastBeam = beam;
 
         this.updateProjectiles(dt, radius);
         this.updateDebris(dt);
@@ -188,48 +310,129 @@ export class Weapon {
         }
     }
 
-    fireDig() {
+    // Punto de la mira visto desde la boca del arma: limitado a MAX_AIM y
+    // nunca más cerca que `min` (si la mira está encima del arma)
+    aimTarget(min = 10) {
         const p = this.player;
-        const angle = p.aimAngle + (Math.random() - 0.5) * 0.05;
+        let dx = p.aimX - p.muzzleX;
+        let dy = p.aimY - p.muzzleY;
+        let d = Math.hypot(dx, dy);
+        // Mira detrás de la boca (entre la mano y el cañón): usar el ángulo
+        if (d < min || dx * Math.cos(p.aimAngle) + dy * Math.sin(p.aimAngle) <= 0) {
+            dx = Math.cos(p.aimAngle) * min;
+            dy = Math.sin(p.aimAngle) * min;
+            d = min;
+        } else if (d > MAX_AIM) {
+            dx *= MAX_AIM / d;
+            dy *= MAX_AIM / d;
+            d = MAX_AIM;
+        }
+        return { x: p.muzzleX + dx, y: p.muzzleY + dy, dist: d };
+    }
+
+    // Proyectil que termina EXACTAMENTE en la mira: la posición se
+    // calcula con la fórmula del tiro (no paso a paso), así no se acumula
+    // error y al terminar su tiempo está justo en el punto apuntado
+    launch(type, speed, gravity, spread, extra) {
+        const p = this.player;
+        const target = this.aimTarget();
+        let tx = target.x;
+        let ty = target.y;
+        // Un poquito de dispersión lateral (proporcional a la distancia)
+        if (spread) {
+            const a = (Math.random() - 0.5) * spread;
+            const ox = tx - p.muzzleX;
+            const oy = ty - p.muzzleY;
+            tx = p.muzzleX + ox * Math.cos(a) - oy * Math.sin(a);
+            ty = p.muzzleY + ox * Math.sin(a) + oy * Math.cos(a);
+        }
+        const shot = aimShot(p.muzzleX, p.muzzleY, tx, ty, speed, gravity);
+        const pr = {
+            type,
+            sx: p.muzzleX, sy: p.muzzleY,
+            x: p.muzzleX, y: p.muzzleY,
+            vx0: shot.vx, vy0: shot.vy,
+            vx: shot.vx, vy: shot.vy,
+            tx, ty,
+            gravity,
+            t: 0,
+            life: shot.time,
+            spin: 0,
+            ...extra
+        };
+        this.projectiles.push(pr);
+        return pr;
+    }
+
+    // Disparo del láser cortador. Con pincel más grande la bola de plasma
+    // es más gruesa, hace agujeros más grandes y pega más fuerte.
+    fireDig(radius = 24) {
+        const p = this.player;
+        const angle = p.aimAngle;
         const c = Math.cos(angle);
         const s = Math.sin(angle);
+        const power = laserPower(radius);
+        const digRadius = DIG_RADIUS * (0.55 + power * 0.45);
 
-        this.projectiles.push({
-            type: 'dig',
-            x: p.muzzleX + c * 4,
-            y: p.muzzleY + s * 4,
-            vx: c * DIG_SPEED,
-            vy: s * DIG_SPEED,
-            gravity: 0,
-            life: DIG_RANGE / DIG_SPEED,
-            spin: 0
+        this.launch('dig', DIG_SPEED, 0, 0.012, {
+            power,
+            digRadius,
+            damage: DIG_DAMAGE * (0.5 + power * 0.5)
         });
 
         // Si la punta del arma ya está dentro de la roca, rompe ahí mismo
         const cell = this.terrain.getLoadedCell(Math.floor(p.muzzleX / CELL_SIZE), Math.floor(p.muzzleY / CELL_SIZE));
         if (cell > 0) {
             this.projectiles.pop();
-            this.digImpact(p.muzzleX, p.muzzleY, c, s);
+            this.digImpact(p.muzzleX, p.muzzleY, c, s, { radius: digRadius });
         }
 
-        // Retroceso: la mira tiembla un poco
-        this.shake = Math.min(0.22, this.shake + 0.05);
-        sound.play('cutter_shot', { pitch: 0.9 + Math.random() * 0.2 });
+        // Destello de luz en la boca del arma
+        this.muzzleFlash = MUZZLE_FLASH_TIME;
+
+        // Retroceso: la mira tiembla un poco (más con más potencia)
+        this.shake = Math.min(0.22 + power * 0.05, this.shake + 0.04 + power * 0.02);
+        // Disparo del AR15 (con un poco de variación para que no suene igual)
+        sound.play('gun_ar15', { pitch: 0.97 + Math.random() * 0.06 });
     }
 
-    digImpact(x, y, dirX, dirY) {
+    // Rompe roca donde pega un disparo (cortador o perdigón)
+    //   radius  tamaño del agujero
+    //   pellet  perdigón: menos esquirlas y su propio sonido
+    digImpact(x, y, dirX, dirY, { radius = DIG_RADIUS, pellet = false } = {}) {
         const terrain = this.terrain;
 
         // Centro un poco adentro de la pared
-        const cx = x + dirX * 5;
-        const cy = y + dirY * 5;
+        const inset = Math.min(10, 2 + radius * 0.25);
+        const cx = x + dirX * inset;
+        const cy = y + dirY * inset;
 
         // Color de lo que se rompe (para las esquirlas)
         const mat = terrain.getLoadedCell(Math.floor(cx / CELL_SIZE), Math.floor(cy / CELL_SIZE));
         const element = byId[mat > 0 ? mat : 1];
         const palette = element?.palette ?? ['#384858'];
 
-        const destroyed = terrain.destroyCircle(cx, cy, DIG_RADIUS);
+        const destroyed = terrain.destroyCircle(cx, cy, radius);
+
+        if (pellet) {
+            // Perdigón: un par de esquirlas, chispa chica y "tac" en la roca
+            for (let k = 0; k < 2; k++) {
+                const a = Math.atan2(-dirY, -dirX) + (Math.random() - 0.5) * 2;
+                const v = 60 + Math.random() * 140;
+                this.debris.push({
+                    kind: 'chip', x: cx, y: cy,
+                    vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40,
+                    life: 0.4 + Math.random() * 0.4, max: 0.8, size: 2,
+                    color: Number.parseInt(palette[Math.floor(Math.random() * palette.length)].slice(1, 7), 16)
+                });
+            }
+            this.debris.push({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.06, max: 0.06, size: 3.5, color: 0xffe2a0 });
+            // Vidrio, hielo, madera, metal...: su propio sonido; roca: "tac"
+            if (!(mat > 0 && playBreak(element, cx, cy, 0.7))) {
+                sound.play('pellet_hit', { x: cx, y: cy, pitch: 0.9 + Math.random() * 0.25 });
+            }
+            return;
+        }
 
         if (destroyed > 0) {
             // Esquirlas que rebotan hacia el tirador
@@ -265,7 +468,11 @@ export class Weapon {
                 });
             }
 
-            sound.play('dig', { x: cx, y: cy, volume: Math.min(1, 0.5 + destroyed / 16) });
+            // Material con sonido propio (vidrio, hielo...); si no, roca.
+            // Agujeros grandes: derrumbe más grave
+            if (!(mat > 0 && playBreak(element, cx, cy, Math.min(1, 0.6 + destroyed / 20)))) {
+                sound.play('dig', { x: cx, y: cy, volume: Math.min(1, 0.5 + destroyed / 16), pitch: Math.max(0.7, 1.15 - radius / 60) });
+            }
         } else {
             sound.play('impact_solid', { x: cx, y: cy, volume: 0.3, pitch: 1.6 });
         }
@@ -284,11 +491,59 @@ export class Weapon {
     }
 
     // Explosión dibujada (granadas e hidrógeno): fuego, humo, escombros
-    explosionFx(x, y, power) {
+    // dirX, dirY (opcional): hacia dónde iba el proyectil. El ancla del
+    // efecto es la base de polvo: se apoya contra la superficie más
+    // cercana (rotando el sprite) o, en el aire, del lado opuesto al
+    // tirador. Llamar ANTES de romper el terreno (si no, ve el cráter).
+    explosionFx(x, y, power, dirX = 0, dirY = 0, surface = this.findSurface(x, y)) {
         const scale = Math.max(0.45, Math.min(1.3, 0.42 * power + 0.18));
-        // El ancla del efecto es el suelo: se baja para centrar la bola de fuego
-        vfx.spawn('explosion', x, y + 34 * scale, { scale });
+        const reach = 34 * scale; // distancia de la base de polvo al centro de la bola
+
+        let nx = 0;
+        let ny = 1;        // sin datos: polvo abajo (como antes)
+        let dist = reach;
+        if (surface) {
+            nx = surface.x;
+            ny = surface.y;
+            dist = Math.min(reach, surface.dist);
+        } else if (dirX || dirY) {
+            const len = Math.hypot(dirX, dirY);
+            nx = dirX / len;
+            ny = dirY / len;
+        }
+
+        // El "abajo" del sprite (+y) apunta hacia la superficie
+        vfx.spawn('explosion', x + nx * dist, y + ny * dist, {
+            scale,
+            rotation: Math.atan2(ny, nx) - Math.PI / 2
+        });
         vfx.hitStop(0.035 + 0.03 * Math.min(2, power));
+    }
+
+    // Dirección (promedio) hacia el terreno sólido alrededor de (x, y),
+    // y a qué distancia está el más cercano. null si no hay nada cerca.
+    findSurface(x, y, maxDist = 44) {
+        const terrain = this.terrain;
+        let sx = 0;
+        let sy = 0;
+        let nearest = Infinity;
+        for (let k = 0; k < 16; k++) {
+            const a = (k / 16) * Math.PI * 2;
+            const c = Math.cos(a);
+            const s = Math.sin(a);
+            for (let d = 3; d <= maxDist; d += 4) {
+                if (terrain.getLoadedCell(Math.floor((x + c * d) / CELL_SIZE), Math.floor((y + s * d) / CELL_SIZE)) > 0) {
+                    const w = 1 / d;
+                    sx += c * w;
+                    sy += s * w;
+                    nearest = Math.min(nearest, d);
+                    break;
+                }
+            }
+        }
+        const len = Math.hypot(sx, sy);
+        if (nearest === Infinity || len < 1e-4) return null;
+        return { x: sx / len, y: sy / len, dist: nearest };
     }
 
     updateDebris(dt) {
@@ -327,8 +582,11 @@ export class Weapon {
             } else if (d.kind === 'dust') {
                 d.x += d.vx * dt;
                 d.y += d.vy * dt;
-                d.vx *= 0.94;
-                d.vy *= 0.94;
+                // Frenado igual a cualquier FPS (antes *0.94 por frame:
+                // a 240 FPS el polvo se frenaba 4 veces más rápido)
+                const slow = Math.pow(0.94, dt * 60);
+                d.vx *= slow;
+                d.vy *= slow;
                 g.circle(d.x, d.y, d.size * (1.6 - f * 0.6)).fill({ color: d.color, alpha: 0.22 * f });
             } else {
                 g.circle(d.x, d.y, d.size * (1.5 - f)).fill({ color: d.color, alpha: 0.8 * f });
@@ -347,20 +605,46 @@ export class Weapon {
     fireStream(dt, radius) {
         const p = this.player;
         const element = this.tool.element;
-        const rate = 32 + radius * 1.15;
+        // Caudal y velocidad: menú -> Partículas (multiplicadores)
+        const rate = (32 + radius * 1.15) * (settings.streamRate ?? 1);
 
         this.carry += rate * dt;
         const count = Math.floor(this.carry);
         this.carry -= count;
 
-        const speed = STREAM_SPEED[element.state] ?? 6;
-        const spread = element.state === 'gas' ? 0.25 : 0.1;
+        const speed = (STREAM_SPEED[element.state] ?? 6) * (settings.streamSpeed ?? 1);
+        const gas = element.state === 'gas';
         const jitter = Math.min(8, radius * 0.18);
 
+        // Líquidos y polvos caen con gravedad: se tiran en arco para que el
+        // chorro llegue justo a la mira (y ahí salpique). Los gases flotan:
+        // salen en línea recta hacia la mira.
+        const target = this.aimTarget(12);
+        const gravity = PARTICLE_GRAVITY * (settings.particleGravity ?? 1);
+        // Tamaño de la "mancha" alrededor de la mira (crece con el pincel)
+        const splash = Math.min(14, 2 + radius * 0.15);
+
         for (let n = 0; n < count; n++) {
-            const angle = p.aimAngle + (Math.random() - 0.5) * spread;
-            const cos = Math.cos(angle);
-            const sin = Math.sin(angle);
+            let vx;
+            let vy;
+            if (gas) {
+                const angle = Math.atan2(target.y - p.muzzleY, target.x - p.muzzleX) + (Math.random() - 0.5) * 0.25;
+                const s = speed * (0.9 + Math.random() * 0.2);
+                vx = Math.cos(angle) * s;
+                vy = Math.sin(angle) * s;
+            } else {
+                const a = Math.random() * Math.PI * 2;
+                const r = Math.sqrt(Math.random()) * splash;
+                const shot = aimShot(p.muzzleX, p.muzzleY,
+                    target.x + Math.cos(a) * r, target.y + Math.sin(a) * r,
+                    speed * METER * (0.95 + Math.random() * 0.1), gravity);
+                vx = shot.vx / METER;
+                vy = shot.vy / METER;
+            }
+
+            const sp = Math.hypot(vx, vy) || 1;
+            const cos = vx / sp;
+            const sin = vy / sp;
             const side = (Math.random() - 0.5) * jitter;
             const ahead = 4 + Math.random() * 6;
 
@@ -370,10 +654,7 @@ export class Weapon {
             const cell = this.terrain.getLoadedCell(Math.floor(x / CELL_SIZE), Math.floor(y / CELL_SIZE));
             if (cell !== 0) continue;
 
-            const s = speed * (0.9 + Math.random() * 0.2);
-            spawnParticle(element, x, y, undefined,
-                cos * s + p.vx / METER * 0.4,
-                sin * s + p.vy / METER * 0.4);
+            spawnParticle(element, x, y, undefined, vx, vy);
         }
 
         p.drawMuzzle(this.color, 0.7);
@@ -390,22 +671,13 @@ export class Weapon {
     fireBolt(radius) {
         const p = this.player;
         const element = this.tool.element;
-        const speed = 540;
-        const angle = p.aimAngle + (Math.random() - 0.5) * 0.03;
         const palette = element.palette ?? ['#888888'];
 
-        this.projectiles.push({
-            type: 'bolt',
+        // Vuela en arco y el bloque se forma justo en la mira
+        this.launch('bolt', 540, 320, 0, {
             element,
-            x: p.muzzleX,
-            y: p.muzzleY,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            gravity: 320,
-            life: 1.4,
             size: Math.max(6, Math.min(20, radius * 0.45)),
-            color: Number.parseInt(palette[Math.min(2, palette.length - 1)].slice(1, 7), 16),
-            spin: 0
+            color: Number.parseInt(palette[Math.min(2, palette.length - 1)].slice(1, 7), 16)
         });
 
         p.drawMuzzle(this.color, 1);
@@ -415,18 +687,10 @@ export class Weapon {
 
     fireGrenade(radius) {
         const p = this.player;
-        const speed = 440;
 
-        this.projectiles.push({
-            type: 'grenade',
-            x: p.muzzleX,
-            y: p.muzzleY,
-            vx: Math.cos(p.aimAngle) * speed + p.vx * 0.3,
-            vy: Math.sin(p.aimAngle) * speed + p.vy * 0.3,
-            gravity: 700,
-            life: 2.4,
-            power: Math.max(0.6, radius / 28),
-            spin: 0
+        // Se tira en arco y explota justo en la mira (o antes, si choca)
+        this.launch('grenade', 440, 700, 0, {
+            power: Math.max(0.6, radius / 28)
         });
 
         p.drawMuzzle(0xffc23d, 1.3);
@@ -452,35 +716,51 @@ export class Weapon {
         const g = this.graphics;
         const terrain = this.terrain;
 
+        // Tramos que recorrieron las balas este frame (para empujar los
+        // líquidos que atraviesan): 7 números por bala, sin crear objetos
+        const segs = this.shotSegs ?? (this.shotSegs = new Float32Array(7 * 96));
+        let segCount = 0;
+
         for (let k = this.projectiles.length - 1; k >= 0; k--) {
             const pr = this.projectiles[k];
-            pr.life -= dt;
+            const segX0 = pr.x;
+            const segY0 = pr.y;
+            // No pasarse del final: el último paso llega justo a la mira
+            const step = Math.min(dt, pr.life);
+            const t0 = pr.t;
+            pr.life -= step;
+            pr.t += step;
             pr.spin += dt * 14;
-            pr.vy += pr.gravity * dt;
+            pr.vy = pr.vy0 + pr.gravity * pr.t;
 
             // Avanzar de a pasitos para no atravesar paredes finas
-            const dist = Math.hypot(pr.vx, pr.vy) * dt;
+            const dist = Math.hypot(pr.vx, pr.vy) * step;
             const steps = Math.max(1, Math.ceil(dist / 3));
             let done = false;
 
             for (let s = 0; s < steps && !done; s++) {
-                const nx = pr.x + pr.vx * dt / steps;
-                const ny = pr.y + pr.vy * dt / steps;
+                // Posición exacta del tiro en ese instante
+                const t = t0 + step * (s + 1) / steps;
+                const nx = pr.sx + pr.vx0 * t;
+                const ny = pr.sy + pr.vy0 * t + 0.5 * pr.gravity * t * t;
 
                 const enemy = this.enemies.hitTest(nx, ny, 2);
                 if (enemy) {
                     if (pr.type === 'bolt') this.enemies.bolt(enemy, pr.element, pr.vx, pr.vy);
                     else if (pr.type === 'dig') this.digHitEnemy(enemy, nx, ny, pr);
-                    else this.detonate(nx, ny, pr.power);
+                    else if (pr.type === 'pellet') this.pelletHitEnemy(enemy, nx, ny, pr);
+                    else this.detonate(nx, ny, pr.power, pr.vx, pr.vy);
                     done = true;
                     break;
                 }
 
                 const cell = terrain.getLoadedCell(Math.floor(nx / CELL_SIZE), Math.floor(ny / CELL_SIZE));
                 if (cell !== 0) {
-                    if (pr.type === 'dig') {
+                    if (pr.type === 'dig' || pr.type === 'pellet') {
                         const sp = Math.hypot(pr.vx, pr.vy) || 1;
-                        this.digImpact(pr.x, pr.y, pr.vx / sp, pr.vy / sp);
+                        this.digImpact(pr.x, pr.y, pr.vx / sp, pr.vy / sp, pr.type === 'pellet'
+                            ? { radius: PELLET_DIG, pellet: true }
+                            : { radius: pr.digRadius });
                     } else if (pr.type === 'bolt') {
                         // El bloque se forma en el último lugar libre
                         this.sim.paintBrush(pr.element.key, pr.x, pr.y, pr.size);
@@ -491,7 +771,7 @@ export class Weapon {
                         });
                         sound.play('impact_solid', { x: pr.x, y: pr.y, pitch: 0.9 + Math.random() * 0.2 });
                     } else {
-                        this.detonate(pr.x, pr.y, pr.power);
+                        this.detonate(pr.x, pr.y, pr.power, pr.vx, pr.vy);
                     }
                     done = true;
                     break;
@@ -501,9 +781,39 @@ export class Weapon {
                 pr.y = ny;
             }
 
+            // Llegó a la mira sin chocar: termina ahí mismo
             if (!done && pr.life <= 0) {
-                if (pr.type === 'grenade') this.detonate(pr.x, pr.y, pr.power);
+                pr.x = pr.tx;
+                pr.y = pr.ty;
+                if (pr.type === 'grenade') {
+                    this.detonate(pr.x, pr.y, pr.power, pr.vx, pr.vy);
+                } else if (pr.type === 'bolt') {
+                    // El bloque se forma en el punto apuntado
+                    this.sim.paintBrush(pr.element.key, pr.x, pr.y, pr.size);
+                    vfx.spawn('impact', pr.x, pr.y, { scale: 0.5, tint: pr.color | 0x404040 });
+                    sound.play('impact_solid', { x: pr.x, y: pr.y, volume: 0.6, pitch: 1.1 });
+                } else if (pr.type === 'dig') {
+                    // El plasma se apaga en la mira con un destello chico
+                    this.debris.push({ kind: 'flash', x: pr.x, y: pr.y, vx: 0, vy: 0, life: 0.08, max: 0.08, size: 3 + pr.power * 2, color: 0xffb060 });
+                } else if (pr.type === 'pellet') {
+                    // El perdigón termina en la mira: polvillo en el aire
+                    this.debris.push({ kind: 'dust', x: pr.x, y: pr.y, vx: pr.vx * 0.01, vy: pr.vy * 0.01, life: 0.3, max: 0.3, size: 2, color: 0xb0a890 });
+                }
                 done = true;
+            }
+
+            // Perdigones y balas del AR15: anotar el tramo recorrido
+            if ((pr.type === 'pellet' || pr.type === 'dig') && segCount < 96) {
+                const sp = Math.hypot(pr.vx, pr.vy) || 1;
+                const o = segCount * 7;
+                segs[o] = segX0;
+                segs[o + 1] = segY0;
+                segs[o + 2] = pr.x;
+                segs[o + 3] = pr.y;
+                segs[o + 4] = pr.vx / sp;
+                segs[o + 5] = pr.vy / sp;
+                segs[o + 6] = pr.type === 'pellet' ? SHOT_PUSH_PELLET : SHOT_PUSH_BULLET;
+                segCount++;
             }
 
             if (done) {
@@ -513,13 +823,19 @@ export class Weapon {
 
             // Dibujo
             if (pr.type === 'dig') {
-                // Bola de plasma con estela
+                // Bola de plasma con estela (más gruesa con más potencia)
+                const k = Math.sqrt(pr.power ?? 1);
                 const sp = Math.hypot(pr.vx, pr.vy) || 1;
-                const tx = pr.x - pr.vx / sp * 14;
-                const ty = pr.y - pr.vy / sp * 14;
-                g.moveTo(tx, ty).lineTo(pr.x, pr.y).stroke({ width: 4, color: 0xff7a1a, alpha: 0.35 });
-                g.moveTo(tx, ty).lineTo(pr.x, pr.y).stroke({ width: 1.6, color: 0xffd27a, alpha: 0.9 });
-                g.circle(pr.x, pr.y, 2.4).fill(0xfff6d0);
+                const tx = pr.x - pr.vx / sp * 14 * k;
+                const ty = pr.y - pr.vy / sp * 14 * k;
+                g.moveTo(tx, ty).lineTo(pr.x, pr.y).stroke({ width: 4 * k, color: 0xff7a1a, alpha: 0.35 });
+                g.moveTo(tx, ty).lineTo(pr.x, pr.y).stroke({ width: 1.6 * k, color: 0xffd27a, alpha: 0.9 });
+                g.circle(pr.x, pr.y, 2.4 * k).fill(0xfff6d0);
+            } else if (pr.type === 'pellet') {
+                // Perdigón: rayita incandescente corta
+                const sp = Math.hypot(pr.vx, pr.vy) || 1;
+                g.moveTo(pr.x - pr.vx / sp * 9, pr.y - pr.vy / sp * 9).lineTo(pr.x, pr.y)
+                    .stroke({ width: 1.4, color: 0xffd48a, alpha: 0.85 });
             } else if (pr.type === 'bolt') {
                 const s = 3.5;
                 const c = Math.cos(pr.spin) * s;
@@ -533,21 +849,42 @@ export class Weapon {
                 g.circle(pr.x, pr.y - 1, 1.6).fill(blink ? 0xff4030 : 0xffc23d);
             }
         }
+
+        // Los líquidos, polvos y gases que atravesaron las balas reaccionan
+        if (segCount > 0) this.shotThroughFluids(segCount);
     }
 
-    detonate(x, y, power) {
+    // Empuja las partículas que cruzaron las balas (particles.js) y, si
+    // fue un líquido, salpica con su sonido
+    shotThroughFluids(segCount) {
+        const hits = shotImpulse(this.shotSegs, segCount);
+        if (hits === 0 || !shotHit.liquid) return;
+        const now = performance.now();
+        if (now - (this.lastSplash ?? 0) < 90) return;
+        this.lastSplash = now;
+        const viscous = byId[shotHit.liquid]?.flags === 'viscous';
+        sound.play(viscous ? 'spit_splat' : 'react_wet', {
+            x: shotHit.x, y: shotHit.y,
+            volume: Math.min(0.8, 0.3 + hits * 0.03),
+            pitch: (viscous ? 0.7 : 1.15) + Math.random() * 0.15
+        });
+    }
+
+    detonate(x, y, power, dirX = 0, dirY = 0) {
+        // La superficie se busca antes de que la explosión rompa el terreno
+        const surface = this.findSurface(x, y);
         this.sim.explode(x, y, power);
         this.enemies.explosion(x, y, power);
         sound.play('explosion', { x, y, pitch: 1.15 - Math.min(0.4, power * 0.15) });
         this.shake = Math.min(1, this.shake + 0.5 * power);
-        this.explosionFx(x, y, power);
+        this.explosionFx(x, y, power, dirX, dirY, surface);
     }
 
     // -----------------------------------------------------------------
     // RAYOS
     // -----------------------------------------------------------------
 
-    fireBeam(dt) {
+    fireBeam(dt, radius = 24) {
         const p = this.player;
         const id = this.tool.id;
         const g = this.graphics;
@@ -555,12 +892,14 @@ export class Weapon {
 
         const x0 = p.muzzleX;
         const y0 = p.muzzleY;
-        const cos = Math.cos(p.aimAngle);
-        const sin = Math.sin(p.aimAngle);
 
-        // Hasta dónde llega (primer sólido)
-        let len = BEAM_RANGE;
-        for (let d = 0; d <= BEAM_RANGE; d += 3) {
+        // Hasta dónde llega: exactamente hasta la mira, o hasta el primer
+        // sólido si hay una pared antes
+        const target = this.aimTarget(6);
+        const cos = (target.x - x0) / target.dist;
+        const sin = (target.y - y0) / target.dist;
+        let len = target.dist;
+        for (let d = 0; d < target.dist; d += 3) {
             const cell = terrain.getLoadedCell(Math.floor((x0 + cos * d) / CELL_SIZE), Math.floor((y0 + sin * d) / CELL_SIZE));
             if (cell !== 0) {
                 len = d;
@@ -573,31 +912,38 @@ export class Weapon {
         const sim = this.sim;
         const enemies = this.enemies;
 
+        // Potencia según el pincel: área de efecto, daño y grosor
+        const power = laserPower(radius);
+        const area = Math.max(5, Math.min(56, 14 * power));
+        const dmg = 0.4 + power * 0.6;
+        const thick = 2 + power * 3;
+
         if (id === 'heat') {
-            sim.heatArea(x1, y1, 14, 900 * dt);
-            sim.heatArea((x0 + x1) / 2, (y0 + y1) / 2, 10, 300 * dt);
+            sim.heatArea(x1, y1, area, 900 * dt * Math.sqrt(power));
+            sim.heatArea((x0 + x1) / 2, (y0 + y1) / 2, area * 0.7, 300 * dt);
             enemies.forEachOnRay(x0, y0, x1, y1, (e) => {
                 enemies.applyStatus(e, 'burn', 2);
-                enemies.hurt(e, 22 * dt, { silent: true });
-            });
+                enemies.hurt(e, 22 * dt * dmg, { silent: true });
+            }, thick);
         } else if (id === 'cold') {
-            sim.heatArea(x1, y1, 14, -400 * dt);
-            sim.heatArea((x0 + x1) / 2, (y0 + y1) / 2, 10, -150 * dt);
+            sim.heatArea(x1, y1, area, -400 * dt * Math.sqrt(power));
+            sim.heatArea((x0 + x1) / 2, (y0 + y1) / 2, area * 0.7, -150 * dt);
             enemies.forEachOnRay(x0, y0, x1, y1, (e) => {
-                enemies.addChill(e, 1.1 * dt);
-                enemies.hurt(e, 3 * dt, { silent: true });
-            });
+                enemies.addChill(e, 1.1 * dt * dmg);
+                enemies.hurt(e, 3 * dt * dmg, { silent: true });
+            }, thick);
         } else if (id === 'erase') {
-            sim.eraseBrush(x1, y1, 9);
+            // Rompe más con más potencia
+            sim.eraseBrush(x1, y1, Math.max(4, Math.min(42, 9 * power)));
             enemies.forEachOnRay(x0, y0, x1, y1, (e) => {
-                enemies.hurt(e, 70 * dt, { silent: true });
+                enemies.hurt(e, 70 * dt * dmg, { silent: true });
                 e.flash = 0.05;
                 if (!e.erasing) {
                     e.erasing = true;
                     enemies.label(e, '¡DESINTEGRANDO!', 0xff6b8a);
                 }
                 sound.play('enemy_hurt', { x: e.x, y: e.y, channel: e.id, pitch: 1.3 });
-            });
+            }, thick);
         }
 
         // Dibujo: rayo con ondulación y chispas en la punta
@@ -609,51 +955,147 @@ export class Weapon {
         const pts = [];
         for (let s = 0; s <= segments; s++) {
             const t = s / segments;
-            const wave = Math.sin(this.beamPhase + t * 12) * (id === 'erase' ? 1.6 : 1) * Math.min(1, t * 4);
+            const wave = Math.sin(this.beamPhase + t * 12) * (id === 'erase' ? 1.6 : 1) * Math.min(1, t * 4) * Math.sqrt(power);
             pts.push(x0 + cos * len * t - sin * wave, y0 + sin * len * t + cos * wave);
         }
 
-        g.poly(pts, false).stroke({ width: 6, color, alpha: 0.25 });
-        g.poly(pts, false).stroke({ width: 2.5, color, alpha: 0.8 });
-        g.poly(pts, false).stroke({ width: 1, color: core, alpha: 1 });
+        // Grosor proporcional a la potencia
+        const w = Math.sqrt(power);
+        g.poly(pts, false).stroke({ width: 6 * w * w, color, alpha: 0.25 });
+        g.poly(pts, false).stroke({ width: 2.5 * w * 1.3, color, alpha: 0.8 });
+        g.poly(pts, false).stroke({ width: Math.max(1, w), color: core, alpha: 1 });
 
-        for (let k = 0; k < 4; k++) {
+        const sparks = Math.round(3 + power * 2);
+        for (let k = 0; k < sparks; k++) {
             const a = Math.random() * Math.PI * 2;
-            const r = 2 + Math.random() * 7;
+            const r = (2 + Math.random() * 7) * w;
             g.circle(x1 + Math.cos(a) * r, y1 + Math.sin(a) * r, 1 + Math.random()).fill({ color, alpha: 0.9 });
         }
-        g.circle(x1, y1, 4 + Math.random() * 2).fill({ color: core, alpha: 0.6 });
+        g.circle(x1, y1, (4 + Math.random() * 2) * w).fill({ color: core, alpha: 0.6 });
 
         p.drawMuzzle(color, 0.8);
         return id;
     }
 
+    // -----------------------------------------------------------------
+    // ESCOPETA
+    // -----------------------------------------------------------------
+    // Un disparo = SHOTGUN_PELLETS perdigones en abanico. El pincel elige
+    // la dispersión: chico = todos juntos (lejos y preciso), grande =
+    // abanico ancho (cerca, barre todo). Cada perdigón termina a la
+    // distancia de la mira, rompe un poco de roca y lastima criaturas.
+    // Sonido real: estampido, bombeo (pump) y el cartucho que cae.
+
+    fireShotgun(radius) {
+        const p = this.player;
+        this.shotId = (this.shotId ?? 0) + 1;
+        const spread = shotgunSpread(radius);
+        const target = this.aimTarget(30);
+        const ox = target.x - p.muzzleX;
+        const oy = target.y - p.muzzleY;
+
+        for (let n = 0; n < SHOTGUN_PELLETS; n++) {
+            // Repartidos parejo en el abanico + un poco de azar
+            const a = ((n + 0.5) / SHOTGUN_PELLETS - 0.5) * spread + (Math.random() - 0.5) * spread / SHOTGUN_PELLETS;
+            const reach = 0.94 + Math.random() * 0.12;
+            const tx = p.muzzleX + (ox * Math.cos(a) - oy * Math.sin(a)) * reach;
+            const ty = p.muzzleY + (ox * Math.sin(a) + oy * Math.cos(a)) * reach;
+            const shot = aimShot(p.muzzleX, p.muzzleY, tx, ty, PELLET_SPEED * (0.95 + Math.random() * 0.1), 0);
+            this.projectiles.push({
+                type: 'pellet',
+                sx: p.muzzleX, sy: p.muzzleY, x: p.muzzleX, y: p.muzzleY,
+                vx0: shot.vx, vy0: shot.vy, vx: shot.vx, vy: shot.vy,
+                tx, ty, gravity: 0, t: 0, life: shot.time, spin: 0
+            });
+        }
+
+        // Fogonazo grande, humo, temblor y retroceso
+        p.drawMuzzle(0xffd27a, 1.6);
+        this.muzzleFx(1.05);
+        this.muzzleFlash = MUZZLE_FLASH_TIME * 1.8;
+        this.shake = Math.min(1, this.shake + 0.4);
+        p.vx -= Math.cos(p.aimAngle) * 140;
+        if (Math.sin(p.aimAngle) > 0.5) p.vy -= Math.sin(p.aimAngle) * 120; // tiro hacia abajo: empuja hacia arriba
+
+        // Estampido (sonds/shotgun.mp3)
+        sound.play('gun_shotgun', { pitch: 0.97 + Math.random() * 0.05 });
+
+        // Bombeo (sonds/pump.mp3) y cartucho que cae: el próximo tiro
+        // recién sale cuando termina el bombeo (SHOTGUN_COOLDOWN)
+        this.pending.push({ t: 0.36, run: () => sound.play('gun_pump', { pitch: 0.98 + Math.random() * 0.04 }) });
+        this.pending.push({
+            t: 0.66,
+            run: () => sound.play('shell_drop', { x: p.x - Math.cos(p.aimAngle) * 10, y: p.y + 10, pitch: 0.9 + Math.random() * 0.2 })
+        });
+    }
+
+    pelletHitEnemy(e, x, y, pr) {
+        // silent: un solo quejido por disparo aunque peguen varios
+        this.enemies.hurt(e, PELLET_DAMAGE, { silent: (e.pelletHurtAt ?? -1) === this.shotId });
+        e.pelletHurtAt = this.shotId;
+        e.flash = Math.max(e.flash ?? 0, 0.08);
+        e.kvx += pr.vx * 0.05;
+        e.kvy += pr.vy * 0.05;
+        this.debris.push({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.06, max: 0.06, size: 4, color: 0xffd27a });
+        sound.play('react_hit', { x, y, pitch: 0.95 + Math.random() * 0.2 });
+    }
+
     // Disparo del cortador que pega en una criatura
     digHitEnemy(e, x, y, pr) {
         const enemies = this.enemies;
-        enemies.hurt(e, DIG_DAMAGE);
+        enemies.hurt(e, pr.damage ?? DIG_DAMAGE);
         e.kvx += pr.vx * 0.12;
         e.kvy += pr.vy * 0.12;
         if (Math.random() < 0.25) enemies.applyStatus(e, 'burn', 1);
         this.debris.push({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.09, max: 0.09, size: 6, color: 0xffd27a });
     }
 
-    // Luces del arma para lighting.js
+    // Luces del arma (render/pipeline.js). Son PRIORITARIAS: main.js las
+    // agrega antes que las de los líquidos y no cuentan para el límite
+    // de luces del menú (antes las luces de lava/ácido llenaban el cupo
+    // y las balas del cortador salían sin luz).
+    // Los objetos de luz se reutilizan (sin crear objetos por frame).
+    light(x, y, color, intensity, radius) {
+        const pool = this.lightPool ?? (this.lightPool = []);
+        let l = pool[this.lightUsed];
+        if (!l) {
+            l = { x: 0, y: 0, color: 0, intensity: 0, radius: 0 };
+            pool[this.lightUsed] = l;
+        }
+        this.lightUsed++;
+        l.x = x;
+        l.y = y;
+        l.color = color;
+        l.intensity = intensity;
+        l.radius = radius;
+        return l;
+    }
+
     collectLights(out) {
         const p = this.player;
+        const start = out.length;
+        this.lightUsed = 0;
 
-        if (this.cutting) {
-            out.push({ x: p.muzzleX, y: p.muzzleY, color: 0xff9a2a, intensity: 0.8 + Math.random() * 0.15, radius: 70 });
+        // Fogonazo al disparar el cortador: un destello corto y fuerte
+        if (this.muzzleFlash > 0) {
+            const f = this.muzzleFlash / MUZZLE_FLASH_TIME;
+            out.push(this.light(p.muzzleX, p.muzzleY, 0xffb050, 0.55 + 0.4 * f, 60 + 40 * f));
+        } else if (this.cutting) {
+            out.push(this.light(p.muzzleX, p.muzzleY, 0xff9a2a, 0.75 + Math.random() * 0.1, 70));
         }
 
         if (this.lastImpact) {
-            out.push({ x: this.lastImpact.x, y: this.lastImpact.y, color: 0xffb050, intensity: 0.7, radius: 55 });
+            out.push(this.light(this.lastImpact.x, this.lastImpact.y, 0xffb050, 0.8, 65));
         }
 
         for (const pr of this.projectiles) {
-            if (pr.type === 'grenade') out.push({ x: pr.x, y: pr.y, color: 0xffc23d, intensity: 0.35, radius: 30 });
-            else if (pr.type === 'dig') out.push({ x: pr.x, y: pr.y, color: 0xff9a2a, intensity: 0.45, radius: 30 });
+            if (pr.type === 'grenade') out.push(this.light(pr.x, pr.y, 0xffc23d, 0.4, 34));
+            else if (pr.type === 'dig') out.push(this.light(pr.x, pr.y, 0xff7a10, 0.92, 66));
         }
+
+        // Tope: con el click apretado mucho tiempo hay muchas balas en el
+        // aire; con 12 luces del arma alcanza y el render no se encarece
+        if (out.length - start > 12) out.length = start + 12;
         return out;
     }
 }

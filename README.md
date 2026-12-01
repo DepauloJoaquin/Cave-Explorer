@@ -51,6 +51,14 @@ Optimizaciones principales (`src/render/pipeline.js`): la iluminación pasó de 
 
 **Animaciones** (`src/game/vfx.js`): explosiones, chispas del cortador, salpicaduras de ácido, nubes de las criaturas, curación, teletransporte, polvo al aterrizar, fogonazo y llama del propulsor. Salen de la librería [pixelfx](https://github.com/patch-gg/pixelfx) y se regeneran con `node tools/export-vfx.mjs` (recorta cada sprite sheet al tamaño que ocupa el efecto).
 
+## FPS sin límite, cámara, partículas y benchmark
+
+- **Límite de FPS** (Gráficos): 30 a 360, **V-Sync** (lo que dé el monitor: 144, 240...) o **Sin límite** (sin V-Sync: el juego calcula todos los frames que puede y el contador muestra el rendimiento real). La física siempre corre a 60 pasos fijos por segundo, así que nada cambia de velocidad; las partículas se proyectan con su velocidad entre pasos para moverse suave a FPS altos. Todo lo que dependía de los FPS (seguimiento de cámara, polvo del cortador, aceleración de criaturas) ahora usa el tiempo real.
+- **Cámara** (pestaña Cámara, teclas **+ / −**, **Ctrl + rueda**): zoom de 0,5x a 4x. Con más zoom se cargan menos chunks, se simulan menos partículas y se dibuja menos.
+- **Partículas** (pestaña Partículas): topes de cantidad, radio físico (reinicia la partida), tamaño visual por tipo, opacidad de gases, cohesión visual de líquidos, calidad del solver (1 subpaso = LiquidFun cuesta la mitad), densidad, gravedad, amortiguación, fuerzas de los gases, caudal y velocidad del arma, piletas y zona simulada.
+- **Benchmark (F10)**: FPS real, 1% low, P95/P99, **CPU por frame**, **FPS potencial**, **GPU por frame** (timer de WebGL), pasos de física por frame, gráfico de tiempos por frame, desglose por subsistema (ms por frame y % del tiempo real) agrupado en física / mundo / juego / render, y contadores (partículas, contactos de LiquidFun, chunks, celdas térmicas, criaturas, efectos, luces, memoria). El JSON exportado incluye la configuración.
+- Comparar el motor de física: `?wasm=normal` fuerza LiquidFun sin SIMD (antes se cargaba siempre ese por error; en las pruebas rinde igual).
+
 ## Elementos, temperatura y herramientas
 
 - **Panel de herramientas** (arriba a la derecha): elegí un elemento o herramienta y disparalo con **click derecho** (rueda del mouse = caudal, `T` = ocultar panel).

@@ -339,7 +339,7 @@ export class Player {
 
   updateDeath(dt) {
     sound.loop('jetpack', 0);
-    this.graphic.rotation += (this.facing * Math.PI / 2 - this.graphic.rotation) * Math.min(1, dt * 6);
+    this.graphic.rotation += (this.facing * Math.PI / 2 - this.graphic.rotation) * (1 - Math.exp(-6 * dt));
     this.graphic.alpha = Math.max(0.35, this.graphic.alpha - dt * 0.5);
     this.flame.clear();
     this.muzzle.clear();

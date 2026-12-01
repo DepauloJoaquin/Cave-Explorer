@@ -60,6 +60,9 @@ const EFFECTS = [
     { name: 'land', id: 'impacts/heavy-landing', fps: 20, end: 1.0 },
     // Fogonazo del arma (granadas y bloques)
     { name: 'muzzle', id: 'projectiles/muzzle-pistol', fps: 24, end: 0.5, options: { height: 0 } },
+    // Antorchas de pared repartidas por la cueva (loop)
+    // (brillo propio bajo: la luz de verdad la pone el juego, con sombras)
+    { name: 'torch', id: 'fire/torch', fps: 15, loop: true, options: { light: 0.2 } },
     // Llama del propulsor: una sola tobera, sin los tanques
     { name: 'jet', id: 'scifi/jetpack', fps: 20, loop: true, options: { length: 18 }, keep: { x0: -48, x1: 0, y0: 1, y1: 200 } }
 ];

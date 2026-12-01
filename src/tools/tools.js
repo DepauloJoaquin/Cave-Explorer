@@ -95,6 +95,20 @@ registerTool({
     }
 });
 
+// Escopeta (la dispara game/weapon.js): el pincel elige la dispersión
+registerTool({
+    id: 'shotgun',
+    name: 'Escopeta',
+    group: 'tools',
+    color: '#d9a35c',
+    icon: '⁘',
+    once: true,
+    description: 'Perdigones en abanico que rompen roca. Pincel chico: concentrados; pincel grande: dispersos',
+    apply() {
+        // El disparo lo hace el arma (weapon.js -> fireShotgun)
+    }
+});
+
 // -------------------------------------
 // UNA HERRAMIENTA POR ELEMENTO (automático)
 // -------------------------------------

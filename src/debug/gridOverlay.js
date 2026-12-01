@@ -56,6 +56,9 @@ export class GridOverlay {
 
         this.canvas.width = Math.round(this.width * dpr);
         this.canvas.height = Math.round(this.height * dpr);
+        this.dpr = dpr;
+        this.viewW = this.width;
+        this.viewH = this.height;
 
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
@@ -77,17 +80,25 @@ export class GridOverlay {
         }
 
         this.cleared = false;
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
         ctx.clearRect(0, 0, this.width, this.height);
 
+        // Zoom de la cámara: se dibuja todo escalado, así el resto del
+        // código sigue en "px del mundo" (pantalla = (mundo + o) * zoom)
+        const z = worldLayer.scale.x;
+        ctx.setTransform(this.dpr * z, 0, 0, this.dpr * z, 0, 0);
+        this.viewW = this.width / z;
+        this.viewH = this.height / z;
+
         // Desplazamiento mundo -> pantalla
-        const ox = worldLayer.x;
-        const oy = worldLayer.y;
+        const ox = worldLayer.x / z;
+        const oy = worldLayer.y / z;
 
         // Rectángulo visible en coordenadas del mundo
         const left = -ox;
         const top = -oy;
-        const right = left + this.width;
-        const bottom = top + this.height;
+        const right = left + this.viewW;
+        const bottom = top + this.viewH;
 
         // Primero los rectángulos, para que la grilla quede encima
         if (this.showMesh) {
@@ -118,13 +129,13 @@ export class GridOverlay {
         for (let x = Math.floor(left / step) * step; x <= right; x += step) {
             const sx = Math.round(x + ox) + 0.5;
             ctx.moveTo(sx, 0);
-            ctx.lineTo(sx, this.height);
+            ctx.lineTo(sx, this.viewH);
         }
 
         for (let y = Math.floor(top / step) * step; y <= bottom; y += step) {
             const sy = Math.round(y + oy) + 0.5;
             ctx.moveTo(0, sy);
-            ctx.lineTo(this.width, sy);
+            ctx.lineTo(this.viewW, sy);
         }
 
         ctx.stroke();

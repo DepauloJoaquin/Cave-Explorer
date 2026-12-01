@@ -1,7 +1,7 @@
 
 #fps-counter {
-   position: fixed;
-    top: 12px;
+    position: fixed;
+    bottom: 12px;
     left: 12px;
     z-index: 1000;
 
@@ -26,7 +26,7 @@
     right: auto;
 
     z-index: 2000;
-    width: 340px;
+    width: 380px;
     max-width: calc(100vw - 32px);
     max-height: calc(100vh - 70px);
     overflow-y: auto;
@@ -86,17 +86,92 @@
     color: #fff;
 }
 
-.benchmark-section {
+.benchmark-stats > div.bm-accent {
+    background: #16304a;
+}
+
+.bm-legend {
+    display: inline !important;
+    margin: 0 0 0 6px !important;
+    font-weight: 400;
+    font-size: 11px;
+}
+
+#bm-graph {
+    display: block;
+    width: 100%;
+    height: 110px;
+    border-radius: 7px;
+    border: 1px solid #304057;
+}
+
+.benchmark-group {
     display: flex;
     justify-content: space-between;
-    padding: 9px 0;
+    margin-top: 12px;
+    padding: 6px 0 4px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    color: #dbe7f4;
+    border-bottom: 1px solid #3d5170;
+}
+
+.benchmark-group i {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 7px;
+    border-radius: 2px;
+}
+
+.benchmark-group strong {
+    font-family: monospace;
+}
+
+.benchmark-section {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    padding: 7px 0 9px;
     border-bottom: 1px solid #304057;
     font-size: 13px;
+}
+
+.benchmark-section.nested {
+    padding-left: 14px;
+    color: #8fa3ba;
+    font-size: 12px;
+}
+
+.benchmark-section b {
+    position: absolute;
+    left: 0;
+    bottom: 2px;
+    height: 3px;
+    border-radius: 2px;
+    opacity: .75;
 }
 
 .benchmark-section strong {
     font-family: monospace;
     color: #94caff;
+}
+
+.benchmark-counters > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid #263649;
+    font-size: 12px;
+    color: #aabbd0;
+}
+
+.benchmark-counters strong {
+    font-family: monospace;
+    color: #e7eef8;
+    text-align: right;
 }
 
 #benchmark-panel footer {

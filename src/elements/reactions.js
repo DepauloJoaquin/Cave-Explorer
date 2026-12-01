@@ -82,3 +82,14 @@ for (const r of REACTIONS) {
     REACTION_MAP.set(a.id * 256 + b.id, { r, swap: false });
     REACTION_MAP.set(b.id * 256 + a.id, { r, swap: true });
 }
+
+// OPTIMIZACIÓN: lo mismo en una tabla plana (idA * 256 + idB -> índice
+// en REACTION_ENTRIES, -1 = no reaccionan). La simulación consulta esto
+// en CADA contacto entre partículas: un acceso a un Int16Array es mucho
+// más barato que Map.get (miles de veces por tick).
+export const REACTION_ENTRIES = [];
+export const REACTION_INDEX = new Int16Array(256 * 256).fill(-1);
+for (const [key, entry] of REACTION_MAP) {
+    REACTION_INDEX[key] = REACTION_ENTRIES.length;
+    REACTION_ENTRIES.push(entry);
+}

@@ -20,46 +20,118 @@ export const RENDER_SCALES = [
     { value: 0.33, label: 'Ultra rendimiento (33%)' }
 ];
 
+// Los presets también tocan la FÍSICA de partículas (subpasos del solver
+// y zona simulada): medido con el benchmark, en una placa dedicada la GPU
+// tarda ~1 ms con cualquier ajuste gráfico y lo que de verdad baja los
+// FPS es LiquidFun (sobre todo con el zoom alejado). Antes los presets
+// solo cambiaban gráficos y por eso Bajo y Ultra daban los mismos FPS.
 export const PRESETS = {
+    minimo: {
+        renderScale: 0.33, upscaler: 'nearest', sharpness: 0, dprCap: 1,
+        rtx: false, rtxQuality: 'bajo', lightRes: 0.25, maxLights: 4,
+        liquidQuality: 'bajo', gasBlur: false, frameGen: true, fpsCap: -1,
+        particleIterations: 1, particleZone: 0, chunkMargin: 1
+    },
     bajo: {
         renderScale: 0.5, upscaler: 'temporal', sharpness: 0.2, dprCap: 1,
         rtx: false, rtxQuality: 'bajo', lightRes: 0.25, maxLights: 10,
-        liquidQuality: 'bajo', gasBlur: false, frameGen: true, fpsCap: 60
+        liquidQuality: 'bajo', gasBlur: false, frameGen: true, fpsCap: 60,
+        particleIterations: 1, particleZone: 0, chunkMargin: 1
     },
     medio: {
         renderScale: 0.67, upscaler: 'temporal', sharpness: 0.2, dprCap: 1,
         rtx: false, rtxQuality: 'medio', lightRes: 0.33, maxLights: 16,
-        liquidQuality: 'medio', gasBlur: true, frameGen: false, fpsCap: 60
+        liquidQuality: 'medio', gasBlur: true, frameGen: false, fpsCap: 60,
+        particleIterations: 2, particleZone: 1, chunkMargin: 2
     },
     alto: {
         renderScale: 1, upscaler: 'fsr', sharpness: 0.35, dprCap: 1.5,
         rtx: true, rtxQuality: 'medio', lightRes: 0.5, maxLights: 22,
-        liquidQuality: 'alto', gasBlur: true, frameGen: false, fpsCap: 0
+        liquidQuality: 'alto', gasBlur: true, frameGen: false, fpsCap: 0,
+        particleIterations: 0, particleZone: 1, chunkMargin: 2
     },
     ultra: {
         renderScale: 1, upscaler: 'fsr', sharpness: 0.3, dprCap: 2,
         rtx: true, rtxQuality: 'alto', lightRes: 0.5, maxLights: 28,
-        liquidQuality: 'alto', gasBlur: true, frameGen: false, fpsCap: 0
+        liquidQuality: 'alto', gasBlur: true, frameGen: false, fpsCap: 0,
+        particleIterations: 4, particleZone: 2, chunkMargin: 3
     }
 };
+
+// Preset con el que arranca el juego (y "Restablecer valores")
+export const DEFAULT_PRESET = 'minimo';
+
+// Versión de los valores por defecto: si cambia, a quien ya tenía la
+// configuración guardada se le aplican una vez los nuevos (DEFAULT_PATCH)
+// sin tocarle volúmenes, cámara, etc.
+const SETTINGS_VERSION = 2;
 
 // Pasos del trazado de rayos por calidad (más pasos = sombras más finas)
 export const RTX_STEPS = { bajo: 10, medio: 18, alto: 32 };
 
-const DEFAULTS = {
-    preset: 'medio',
-    ...PRESETS.medio,
-    showFps: true,
+// Límite de FPS: número = tope, VSYNC = lo que dé el monitor (144, 240...),
+// UNLIMITED = sin tope ni V-Sync (mide el rendimiento real del juego)
+export const FPS_VSYNC = 0;
+export const FPS_UNLIMITED = -1;
 
-    // Sonido (0 a 1)
+// Cámara (pestaña "Cámara" del menú)
+export const CAMERA_DEFAULTS = {
+    cameraZoom: 1,        // 1 = normal, 2 = el doble de cerca
+    cameraSmooth: 8,      // qué tan rápido sigue al jugador (más = más pegada)
+    chunkMargin: 1        // chunks cargados más allá del borde de la pantalla
+};
+
+// Partículas (pestaña "Partículas"): física de LiquidFun, aspecto y arma
+export const PARTICLE_DEFAULTS = {
+    particleMaxDense: 4500,   // tope de líquidos + polvos
+    particleMaxGas: 1800,     // tope de gases
+    particleRadius: 0.05,     // radio físico (m): 0.05 = 5 px (8 px = una celda)
+    particleIterations: 1,    // subpasos del solver (0 = automático)
+    particleDensity: 1,       // densidad (más = empuja más fuerte)
+    particleDamping: 1,       // amortiguación de choques
+    particleGravity: 1,       // gravedad de líquidos y polvos
+    gasRise: 1,               // fuerza con que suben/bajan los gases
+    gasDiffusion: 1,          // movimiento aleatorio de los gases
+    gasDrag: 1,               // rozamiento de los gases con el aire
+    streamRate: 1,            // caudal del arma
+    streamSpeed: 1,           // velocidad del chorro
+    liquidSize: 1,            // tamaño visual de cada partícula
+    powderSize: 1,
+    gasSize: 1,
+    gasOpacity: 1,
+    liquidCohesion: 0.42,     // umbral de los metaballs (más = gotas más chicas)
+    particleSmoothing: true,  // interpolar entre pasos de física (FPS altos)
+    particleZone: 0,          // chunks simulados alrededor de la pantalla
+    poolsEnabled: true        // piletas en las cuevas
+};
+
+const DEFAULTS = {
+    preset: DEFAULT_PRESET,
+    ...PRESETS[DEFAULT_PRESET],
+    ...CAMERA_DEFAULTS,
+    ...PARTICLE_DEFAULTS,
+    showFps: true,
+    materialFx: true,     // shader de materiales del terreno (brillos, vetas, reflejos)
+    leftGun: 'ar15',      // arma del click izquierdo: 'ar15' | 'shotgun' (tecla X; se recuerda)
+    brightness: 0.5,      // brillo general de la cueva (0 a 1)
+
+    // Sonido (volúmenes de 0 a 1)
     masterVolume: 0.7,
+    musicVolume: 0.6,
     sfxVolume: 1,
     ambientVolume: 0.8,
+    uiVolume: 0.8,
     muted: false,
+    musicEnabled: true,     // música de fondo
+    dynamicMusic: true,     // pasa a música de combate con criaturas cerca
+    spatialAudio: true,     // paneo izquierda/derecha según la posición
+    caveReverb: true,       // eco de la cueva en efectos y ambiente
+    backgroundAudio: false, // seguir sonando con la ventana en segundo plano
+    maxVoices: 32,          // sonidos simultáneos como máximo
 
     // Efectos
     vfx: true,            // animaciones pixelfx (explosiones, chispas...)
-    hitStop: true,        // congelar unos ms al golpear (da peso al impacto)
+    hitStop: false,       // congelar unos ms al golpear (da peso al impacto)
     screenShake: 1,       // 0 = sin temblor
     damageVignette: true
 };
@@ -118,16 +190,32 @@ let saved = load();
 export function initSettings(gpu) {
     if (saved) {
         Object.assign(settings, DEFAULTS, saved);
+        // Configuración vieja: aplicar una vez los nuevos valores por defecto
+        if (saved.settingsVersion !== SETTINGS_VERSION) {
+            Object.assign(settings, DEFAULT_PATCH);
+            settings.gpu = gpu;
+            persist();
+        }
     } else {
-        Object.assign(settings, DEFAULTS, PRESETS[gpu.preset], { preset: gpu.preset });
+        // Todo al mínimo (ver DEFAULT_PRESET); gpu.preset queda como sugerencia
+        Object.assign(settings, DEFAULTS);
     }
     settings.gpu = gpu;
     return settings;
 }
 
+// Lo que cambió en la versión 2 de los valores por defecto
+const DEFAULT_PATCH = {
+    ...PRESETS[DEFAULT_PRESET],
+    preset: DEFAULT_PRESET,
+    particleRadius: PARTICLE_DEFAULTS.particleRadius,
+    hitStop: false
+};
+
 function persist() {
     try {
         const { gpu, ...rest } = settings;
+        rest.settingsVersion = SETTINGS_VERSION;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
         saved = rest;
     } catch {
@@ -152,8 +240,12 @@ export function applyPreset(name) {
 }
 
 export function resetSettings() {
-    const gpu = settings.gpu;
-    updateSettings({ ...DEFAULTS, ...PRESETS[gpu.preset], preset: gpu.preset }, { fromPreset: true });
+    updateSettings({ ...DEFAULTS }, { fromPreset: true });
+}
+
+// Restablecer solo una pestaña (cámara o partículas)
+export function resetGroup(defaults) {
+    updateSettings({ ...defaults });
 }
 
 export function onSettingsChange(fn) {
