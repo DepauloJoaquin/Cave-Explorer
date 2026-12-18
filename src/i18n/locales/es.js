@@ -1,3 +1,4 @@
+import settingsTranslations from './settings/es.js';
 export default {
     menu: {
         play: 'Jugar',
@@ -63,5 +64,7 @@ export default {
 
     accessibility: {
         game: 'Juego de exploración de cuevas'
-    }
+    },
+
+    settings: settingsTranslations
 };

@@ -1,3 +1,4 @@
+import settingsTranslations from './settings/en.js';
 export default {
     menu: {
         play: 'Play',
@@ -63,5 +64,7 @@ export default {
 
     accessibility: {
         game: 'Cave exploration game'
-    }
+    },
+
+    settings: settingsTranslations,
 };

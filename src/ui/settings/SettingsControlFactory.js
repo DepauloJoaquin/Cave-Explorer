@@ -5,34 +5,67 @@ import {
 
 export class SettingsControlFactory {
 
-    constructor(controls) {
-        this._controls = controls;
+    constructor(controls, textRegistry) {
+
+    this._controls = controls;
+
+    this._textRegistry = textRegistry;
     }
 
+
+    _setText(element, text) {
+
+    if (
+        typeof text === 'string' &&
+        text.startsWith('settings.') &&
+        this._textRegistry
+    ) {
+
+        this._textRegistry.bind(
+            element,
+            text
+        );
+
+        return;
+    }
+
+    element.textContent = text ?? '';
+    }
+    
     createRow(parent, label, hint, key) {
 
-        const row = document.createElement('label');
+    const row = document.createElement('label');
 
-        row.className = 'pause-row';
-        row.dataset.key = key;
+    row.className = 'pause-row';
 
-        const text = document.createElement('span');
+    row.dataset.key = key;
 
-        text.className = 'pause-label';
-        text.textContent = label;
+    const text = document.createElement('span');
 
-        if (hint) {
-            const small = document.createElement('small');
+    text.className = 'pause-label';
 
-            small.textContent = hint;
+    const title = document.createElement('span');
 
-            text.appendChild(small);
-        }
+    title.className = 'settings-control-label';
 
-        row.appendChild(text);
-        parent.appendChild(row);
+    this._setText(title, label);
 
-        return row;
+    text.appendChild(title);
+
+    if (hint) {
+
+        const small = document.createElement('small');
+
+        this._setText(small, hint);
+
+        text.appendChild(small);
+    }
+
+    row.appendChild(text);
+
+    parent.appendChild(row);
+
+    return row;
     }
 
     createSelect(
@@ -55,7 +88,7 @@ export class SettingsControlFactory {
             const option = document.createElement('option');
 
             option.value = String(item.value);
-            option.textContent = item.label;
+            this._setText(option, item.label);
             option.disabled = Boolean(item.disabled);
 
             select.appendChild(option);

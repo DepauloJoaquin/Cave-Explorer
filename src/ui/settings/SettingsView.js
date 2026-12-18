@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/i18n.js';
 import {
     SETTINGS_SCHEMA,
     SETTINGS_TABS,
@@ -7,6 +8,10 @@ import {
 import {
     SettingsControlFactory
 } from './SettingsControlFactory.js';
+
+import {
+    LocalizedTextRegistry
+} from '../../i18n/LocalizedTextRegistry.js';
 
 export class SettingsView {
 
@@ -20,8 +25,11 @@ export class SettingsView {
 
         this.tabButtons = new Map();
 
+        this.textRegistry = new LocalizedTextRegistry();
+
         this.controlFactory = new SettingsControlFactory(
-            this.controls
+            this.controls,
+            this.textRegistry
         );
 
         this.tab = 'graphics';
@@ -29,27 +37,71 @@ export class SettingsView {
         this.abortController = new AbortController();
     }
 
+
+    // ==================================================
+    // LOCALIZATION
+    // ==================================================
+
+    _setText(element, text) {
+
+        if (
+            typeof text === 'string' &&
+            text.startsWith('settings.')
+        ) {
+
+            this.textRegistry.bind(
+                element,
+                text
+            );
+
+            return;
+        }
+
+        element.textContent = text ?? '';
+    }
+
+    refreshLanguage() {
+
+    this.textRegistry.refresh();
+
+    this.setGpu(this.gpu);
+}
+
+
+    // ==================================================
+    // BUILD
+    // ==================================================
+
     build(actions = {}) {
+
+        this.textRegistry.clear();
 
         this.root.replaceChildren();
 
         this.controls.clear();
+
         this.sections.clear();
+
         this.tabButtons.clear();
 
         this.root.classList.add('settings-view');
 
         this.gpuLabel = document.createElement('p');
+
         this.gpuLabel.className = 'settings-gpu';
 
         this.nav = document.createElement('nav');
+
         this.nav.className = 'pause-tabs settings-tabs';
+
         this.nav.setAttribute('role', 'tablist');
 
         this.body = document.createElement('div');
+
         this.body.className = 'pause-body settings-body';
 
         this.footer = document.createElement('footer');
+
         this.footer.className = 'settings-footer';
 
         this.layout = document.createElement('div');
@@ -79,74 +131,115 @@ export class SettingsView {
 
             heading.className = 'settings-category-title';
 
-            heading.textContent = tab.label;
+            this._setText(
+                heading,
+                tab.label
+            );
 
             section.prepend(heading);
 
-            this.sections.set(tab.id, section);
+            this.sections.set(
+                tab.id,
+                section
+            );
 
             this.body.appendChild(section);
         }
 
         this.addActionButton(
+
             this.sections.get('camera'),
-            'Restablecer cámara',
+
+            'settings.actions.resetCamera',
+
             actions.resetCamera
         );
 
         this.addActionButton(
+
             this.sections.get('particles'),
-            'Restablecer partículas',
+
+            'settings.actions.resetParticles',
+
             actions.resetParticles
         );
 
         if (actions.testSound) {
 
             this.addActionButton(
+
                 this.sections.get('sound'),
-                'Probar sonido',
+
+                'settings.actions.testSound',
+
                 actions.testSound,
+
                 'none'
             );
         }
 
         this.addActionButton(
+
             this.footer,
-            'Restablecer valores',
+
+            'settings.actions.resetAll',
+
             actions.resetAll
         );
 
         this.showTab(this.tab);
     }
 
+
+    // ==================================================
+    // TABS
+    // ==================================================
+
     createTab(tab) {
 
         const button = document.createElement('button');
 
         button.type = 'button';
-        button.textContent = tab.label;
+
+        this._setText(
+            button,
+            tab.label
+        );
+
         button.dataset.category = tab.id;
 
         button.setAttribute('role', 'tab');
 
         button.addEventListener(
+
             'click',
+
             () => this.showTab(tab.id),
+
             {
                 signal: this.abortController.signal
             }
         );
 
-        this.tabButtons.set(tab.id, button);
+        this.tabButtons.set(
+            tab.id,
+            button
+        );
 
         this.nav.appendChild(button);
     }
+
+
+    // ==================================================
+    // SECTIONS
+    // ==================================================
 
     buildSection(category, actions) {
 
         const schema = SETTINGS_SCHEMA[category];
 
         if (!schema) {
+
             throw new Error(
                 `Unknown settings category: ${category}`
             );
@@ -156,13 +249,19 @@ export class SettingsView {
 
         for (const group of schema) {
 
-            this.createGroup(section, group.label);
+            this.createGroup(
+                section,
+                group.label
+            );
 
             for (const definition of group.controls) {
 
                 this.controlFactory.createControl(
+
                     section,
+
                     definition,
+
                     actions
                 );
             }
@@ -183,13 +282,22 @@ export class SettingsView {
 
             const dt = document.createElement('dt');
 
-            dt.textContent = control.keys;
+            this._setText(
+                dt,
+                control.keys
+            );
 
             const dd = document.createElement('dd');
 
-            dd.textContent = control.description;
+            this._setText(
+                dd,
+                control.description
+            );
 
-            list.append(dt, dd);
+            list.append(
+                dt,
+                dd
+            );
         }
 
         section.appendChild(list);
@@ -203,7 +311,10 @@ export class SettingsView {
 
         section.className = 'pause-section settings-section';
 
-        section.setAttribute('role', 'tabpanel');
+        section.setAttribute(
+            'role',
+            'tabpanel'
+        );
 
         return section;
     }
@@ -212,10 +323,18 @@ export class SettingsView {
 
         const title = document.createElement('h3');
 
-        title.textContent = label;
+        this._setText(
+            title,
+            label
+        );
 
         parent.appendChild(title);
     }
+
+
+    // ==================================================
+    // ACTION BUTTONS
+    // ==================================================
 
     addActionButton(
         parent,
@@ -225,6 +344,7 @@ export class SettingsView {
     ) {
 
         if (!parent || typeof action !== 'function') {
+
             return;
         }
 
@@ -241,14 +361,21 @@ export class SettingsView {
         button.dataset.sound = sound;
 
         if (sound === 'none') {
+
             button.dataset.hover = 'on';
         }
 
-        button.textContent = label;
+        this._setText(
+            button,
+            label
+        );
 
         button.addEventListener(
+
             'click',
+
             action,
+
             {
                 signal: this.abortController.signal
             }
@@ -258,6 +385,11 @@ export class SettingsView {
 
         parent.appendChild(wrapper);
     }
+
+
+    // ==================================================
+    // NAVIGATION
+    // ==================================================
 
     showTab(id) {
 
@@ -269,10 +401,15 @@ export class SettingsView {
 
             const active = tabId === id;
 
-            button.classList.toggle('active', active);
+            button.classList.toggle(
+                'active',
+                active
+            );
 
             button.setAttribute(
+
                 'aria-selected',
+
                 String(active)
             );
         }
@@ -285,6 +422,11 @@ export class SettingsView {
         this.body.scrollTop = 0;
     }
 
+
+    // ==================================================
+    // SETTINGS SYNCHRONIZATION
+    // ==================================================
+
     refresh(settings) {
 
         for (const refreshControl of this.controls.values()) {
@@ -295,36 +437,67 @@ export class SettingsView {
         this.setGpu(settings.gpu);
 
         this.dim(
+
             'rtxQuality',
+
             !settings.rtx
         );
 
         this.dim(
+
             'sharpness',
+
             settings.upscaler === 'nearest'
         );
     }
 
-    setGpu(gpu) {
+   setGpu(gpu) {
 
-        if (!gpu) {
+    this.gpu = gpu;
 
-            this.gpuLabel.textContent = '';
+    if (!gpu) {
 
-            this.gpuLabel.hidden = true;
+        this.gpuLabel.textContent = '';
 
-            return;
-        }
+        this.gpuLabel.hidden = true;
 
-        this.gpuLabel.hidden = false;
-
-        const recommendation = gpu.tier === 'integrada'
-            ? ' (preset recomendado: Bajo)'
-            : '';
-
-        this.gpuLabel.textContent =
-            `GPU: ${gpu.name} · ${gpu.tier}${recommendation}`;
+        return;
     }
+
+    this.gpuLabel.hidden = false;
+
+    const tierKeys = {
+
+        integrada: 'settings.gpu.integrated',
+
+        dedicada: 'settings.gpu.dedicated',
+
+        desconocida: 'settings.gpu.unknown'
+    };
+
+    const tierKey = tierKeys[gpu.tier];
+
+    const tier = tierKey
+        ? translate(tierKey)
+        : (gpu.tier ?? translate('settings.gpu.unknown'));
+
+    const recommendation = gpu.tier === 'integrada'
+
+        ? translate('settings.gpu.recommendation')
+
+        : '';
+
+    this.gpuLabel.textContent = translate(
+
+        'settings.gpu.information',
+
+        {
+            name: gpu.name ?? '',
+            tier,
+            recommendation
+        }
+    );
+}
 
     dim(key, disabled) {
 
@@ -337,15 +510,24 @@ export class SettingsView {
             if (row.dataset.key !== key) continue;
 
             row.classList.toggle(
+
                 'dimmed',
+
                 disabled
             );
         }
     }
 
+
+    // ==================================================
+    // LIFECYCLE
+    // ==================================================
+
     destroy() {
 
         this.abortController.abort();
+
+        this.textRegistry.clear();
 
         this.controls.clear();
 

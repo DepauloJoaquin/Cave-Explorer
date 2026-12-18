@@ -4,380 +4,299 @@ import {
     FPS_UNLIMITED
 } from '../../core/settings.js';
 
+
+// ==================================================
+// FORMATTERS
+// ==================================================
+
 const percentage = (value) =>
     `${Math.round(value * 100)}%`;
 
 const integer = (value) =>
     `${value}`;
 
-const FPS_OPTIONS = [
-    { value: 30, label: '30' },
-    { value: 60, label: '60' },
-    { value: 120, label: '120' },
-    { value: 144, label: '144' },
-    { value: 165, label: '165' },
-    { value: 240, label: '240' },
-    { value: 360, label: '360' },
-    {
-        value: FPS_VSYNC,
-        label: 'V-Sync (lo que dé el monitor)'
-    },
-    {
-        value: FPS_UNLIMITED,
-        label: 'Sin límite (sin V-Sync · rendimiento real)'
-    }
-];
-
-const PRESET_OPTIONS = [
-    {
-        value: 'minimo',
-        label: 'Mínimo · todo al mínimo, sin límite de FPS'
-    },
-    {
-        value: 'bajo',
-        label: 'Bajo · gráficos integrados'
-    },
-    { value: 'medio', label: 'Medio' },
-    { value: 'alto', label: 'Alto' },
-    { value: 'ultra', label: 'Ultra' },
-    {
-        value: 'personalizado',
-        label: 'Personalizado',
-        disabled: true
-    }
-];
-
-const UPSCALERS = [
-    {
-        value: 'temporal',
-        label: 'FSR temporal · estilo FSR 2/3 (acumula frames)'
-    },
-    {
-        value: 'fsr',
-        label: 'FSR 1 · espacial + nitidez (CAS)'
-    },
-    {
-        value: 'nearest',
-        label: 'Pixel perfecto (vecino más cercano)'
-    },
-    {
-        value: 'fsr4',
-        label: 'FSR 4.1 · IA: requiere RDNA 4 y app nativa',
-        disabled: true
-    },
-    {
-        value: 'dlss',
-        label: 'DLSS · requiere app nativa y GPU NVIDIA',
-        disabled: true
-    }
-];
-
-export const GRAPHICS_SCHEMA = [
-    {
-        id: 'quality',
-        label: 'Calidad',
-
-        controls: [
-            {
-                type: 'select',
-                key: 'preset',
-                label: 'Preset',
-                options: PRESET_OPTIONS,
-                action: 'applyPreset',
-
-                hint:
-                    'BAJO está pensado para gráficos integrados ' +
-                    '(Intel UHD/Iris, Radeon Vega). Los presets ' +
-                    'también ajustan la física de partículas ' +
-                    '(subpasos y zona simulada), que en placas ' +
-                    'dedicadas es lo que más pesa.'
-            },
-            {
-                type: 'select',
-                key: 'fpsCap',
-                label: 'Límite de FPS',
-                options: FPS_OPTIONS,
-
-                hint:
-                    'V-Sync: tantos FPS como Hz tenga tu monitor. ' +
-                    'Sin límite: el juego calcula todos los frames ' +
-                    'que puede (la física sigue a 60 pasos fijos ' +
-                    'por segundo, así que nada cambia de velocidad).'
-            },
-            {
-                type: 'select',
-                key: 'dprCap',
-                label: 'Densidad de píxeles',
-
-                options: [
-                    {
-                        value: 1,
-                        label: '1x (recomendado en integradas)'
-                    },
-                    {
-                        value: 1.5,
-                        label: '1.5x'
-                    },
-                    {
-                        value: 2,
-                        label: '2x (pantallas retina)'
-                    }
-                ]
-            },
-            {
-                type: 'toggle',
-                key: 'showFps',
-                label: 'Mostrar FPS'
-            }
-        ]
-    },
-    {
-        id: 'upscaling',
-        label: 'Escalado (FSR)',
-
-        controls: [
-            {
-                type: 'select',
-                key: 'renderScale',
-                label: 'Resolución de render',
-                options: RENDER_SCALES,
-
-                hint:
-                    'Dibuja el mundo a menos resolución y lo escala. ' +
-                    '50% = 4 veces menos píxeles.'
-            },
-            {
-                type: 'select',
-                key: 'upscaler',
-                label: 'Escalador',
-                options: UPSCALERS,
-
-                hint:
-                    'Temporal reconstruye resolución completa juntando ' +
-                    'varios frames (con escala menor a 100%). ' +
-                    'FSR 4.1 y DLSS usan IA dentro del driver con SDK ' +
-                    'nativos (DX12/Vulkan): los navegadores no los exponen.'
-            },
-            {
-                type: 'slider',
-                key: 'sharpness',
-                label: 'Nitidez',
-                min: 0,
-                max: 1,
-                step: 0.05,
-                format: percentage
-            }
-        ]
-    },
-    {
-        id: 'frameGeneration',
-        label: 'Frame generation',
-
-        controls: [
-            {
-                type: 'toggle',
-                key: 'frameGen',
-                label: 'Frame generation (FG)',
-
-                hint:
-                    'Dibuja 1 de cada 2 frames; el otro se genera ' +
-                    're-proyectando el anterior con el movimiento ' +
-                    'de la cámara.'
-            }
-        ]
-    },
-    {
-        id: 'lighting',
-        label: 'Iluminación',
-
-        controls: [
-            {
-                type: 'slider',
-                key: 'brightness',
-                label: 'Brillo de la cueva',
-                min: 0,
-                max: 1,
-                step: 0.05,
-                format: percentage,
-
-                hint:
-                    'Cuánto se ve lo que no está iluminado ' +
-                    'por ninguna luz.'
-            },
-            {
-                type: 'toggle',
-                key: 'rtx',
-                label: 'RTX · trazado de rayos 2D',
-
-                hint:
-                    'Sombras suaves por rayo, oclusión ambiental ' +
-                    'y haces de luz en el aire.'
-            },
-            {
-                type: 'select',
-                key: 'rtxQuality',
-                label: 'Calidad de rayos',
-
-                options: [
-                    {
-                        value: 'bajo',
-                        label: 'Baja (10 pasos)'
-                    },
-                    {
-                        value: 'medio',
-                        label: 'Media (18 pasos)'
-                    },
-                    {
-                        value: 'alto',
-                        label: 'Alta (32 pasos)'
-                    }
-                ]
-            },
-            {
-                type: 'select',
-                key: 'lightRes',
-                label: 'Resolución de luces',
-
-                options: [
-                    { value: 0.25, label: '25%' },
-                    { value: 0.33, label: '33%' },
-                    { value: 0.5, label: '50%' },
-                    { value: 0.75, label: '75%' }
-                ]
-            },
-            {
-                type: 'slider',
-                key: 'maxLights',
-                label: 'Luces de partículas',
-                min: 4,
-                max: 31,
-                step: 1,
-                format: integer
-            },
-            {
-                type: 'toggle',
-                key: 'materialFx',
-                label: 'Shaders de materiales',
-
-                hint:
-                    'Vidrio, hielo, cuarzo, metal y obsidiana ' +
-                    'brillan con la luz; madera con vetas y ' +
-                    'roca con relieve. Cuesta una pasada extra ' +
-                    'de la GPU (casi nada).'
-            }
-        ]
-    },
-    {
-        id: 'fluids',
-        label: 'Fluidos',
-
-        controls: [
-            {
-                type: 'select',
-                key: 'liquidQuality',
-                label: 'Calidad de líquidos',
-
-                options: [
-                    {
-                        value: 'bajo',
-                        label: 'Baja (filtro a 50%)'
-                    },
-                    {
-                        value: 'medio',
-                        label: 'Media (filtro a 75%)'
-                    },
-                    {
-                        value: 'alto',
-                        label: 'Alta (filtro completo)'
-                    }
-                ]
-            },
-            {
-                type: 'toggle',
-                key: 'gasBlur',
-                label: 'Desenfoque de gases'
-            }
-        ]
-    }
-];
+const multiplier = (value) =>
+    `${value.toFixed(2)}x`;
 
 
 // ==================================================
-// HELPERS
+// LOCALIZATION HELPERS
 // ==================================================
 
-const multiplier = (value) => `${value.toFixed(2)}x`;
+const labelKey = (category, key) =>
+    `settings.${category}.${key}.label`;
 
-const select = (key, label, options, hint = null) => ({
-    type: 'select',
-    key,
-    label,
-    options,
-    hint
+const descriptionKey = (category, key) =>
+    `settings.${category}.${key}.description`;
+
+const option = (value, key, disabled = false) => ({
+    value,
+    label: `settings.options.${key}`,
+    disabled
 });
 
-const toggle = (key, label, hint = null) => ({
+const group = (id, controls) => ({
+    id,
+    label: `settings.groups.${id}`,
+    controls
+});
+
+
+// ==================================================
+// CONTROL DEFINITIONS
+// ==================================================
+
+const select = (
+    category,
+    key,
+    options,
+    {
+        hint = false,
+        action = null
+    } = {}
+) => ({
+    type: 'select',
+    key,
+    label: labelKey(category, key),
+    options,
+    action,
+    hint: hint
+        ? descriptionKey(category, key)
+        : null
+});
+
+const toggle = (
+    category,
+    key,
+    hint = false
+) => ({
     type: 'toggle',
     key,
-    label,
-    hint
+    label: labelKey(category, key),
+    hint: hint
+        ? descriptionKey(category, key)
+        : null
 });
 
 const slider = (
-    key, label, min, max, step,
-    format, hint = null, commit = false
-) => ({
-    type: 'slider',
+    category,
     key,
-    label,
     min,
     max,
     step,
     format,
-    hint,
+    {
+        hint = false,
+        commit = false
+    } = {}
+) => ({
+    type: 'slider',
+    key,
+    label: labelKey(category, key),
+    min,
+    max,
+    step,
+    format,
+    hint: hint
+        ? descriptionKey(category, key)
+        : null,
     commit
 });
 
-const group = (id, label, controls) => ({
-    id,
-    label,
-    controls
-});
+
+// ==================================================
+// GRAPHICS OPTIONS
+// ==================================================
+
+const FPS_OPTIONS = [
+
+    ...[30, 60, 120, 144, 165, 240, 360].map(
+        (value) => ({
+            value,
+            label: String(value)
+        })
+    ),
+
+    option(FPS_VSYNC, 'fps.vsync'),
+
+    option(FPS_UNLIMITED, 'fps.unlimited')
+];
+
+const PRESET_OPTIONS = [
+
+    option('minimo', 'preset.minimo'),
+
+    option('bajo', 'preset.bajo'),
+
+    option('medio', 'preset.medio'),
+
+    option('alto', 'preset.alto'),
+
+    option('ultra', 'preset.ultra'),
+
+    option(
+        'personalizado',
+        'preset.personalizado',
+        true
+    )
+];
+
+const UPSCALERS = [
+
+    option('temporal', 'upscaler.temporal'),
+
+    option('fsr', 'upscaler.fsr'),
+
+    option('nearest', 'upscaler.nearest'),
+
+    option('fsr4', 'upscaler.fsr4', true),
+
+    option('dlss', 'upscaler.dlss', true)
+];
+
+const RENDER_SCALE_OPTIONS = RENDER_SCALES.map(
+    (item) => ({
+        ...item,
+        label: percentage(Number(item.value))
+    })
+);
+
+
+// ==================================================
+// GRAPHICS
+// ==================================================
+
+const G = 'graphics';
+
+export const GRAPHICS_SCHEMA = [
+
+    group('quality', [
+
+        select(G, 'preset', PRESET_OPTIONS, {
+            hint: true,
+            action: 'applyPreset'
+        }),
+
+        select(G, 'fpsCap', FPS_OPTIONS, {
+            hint: true
+        }),
+
+        select(G, 'dprCap', [
+            option(1, 'dpr.low'),
+            option(1.5, 'dpr.medium'),
+            option(2, 'dpr.high')
+        ]),
+
+        toggle(G, 'showFps')
+    ]),
+
+    group('upscaling', [
+
+        select(
+            G,
+            'renderScale',
+            RENDER_SCALE_OPTIONS,
+            { hint: true }
+        ),
+
+        select(G, 'upscaler', UPSCALERS, {
+            hint: true
+        }),
+
+        slider(
+            G, 'sharpness',
+            0, 1, 0.05, percentage
+        )
+    ]),
+
+    group('frameGeneration', [
+
+        toggle(G, 'frameGen', true)
+    ]),
+
+    group('lighting', [
+
+        slider(
+            G, 'brightness',
+            0, 1, 0.05, percentage,
+            { hint: true }
+        ),
+
+        toggle(G, 'rtx', true),
+
+        select(G, 'rtxQuality', [
+            option('bajo', 'rayQuality.low'),
+            option('medio', 'rayQuality.medium'),
+            option('alto', 'rayQuality.high')
+        ]),
+
+        select(
+            G,
+            'lightRes',
+            [0.25, 0.33, 0.5, 0.75].map(
+                (value) => ({
+                    value,
+                    label: percentage(value)
+                })
+            )
+        ),
+
+        slider(
+            G, 'maxLights',
+            4, 31, 1, integer
+        ),
+
+        toggle(G, 'materialFx', true)
+    ]),
+
+    group('fluids', [
+
+        select(G, 'liquidQuality', [
+            option('bajo', 'liquidQuality.low'),
+            option('medio', 'liquidQuality.medium'),
+            option('alto', 'liquidQuality.high')
+        ]),
+
+        toggle(G, 'gasBlur')
+    ])
+];
 
 
 // ==================================================
 // CAMERA
 // ==================================================
 
+const C = 'camera';
+
 export const CAMERA_SCHEMA = [
 
-    group('zoom', 'Zoom', [
+    group('zoom', [
+
         slider(
-            'cameraZoom', 'Zoom al personaje',
+            C, 'cameraZoom',
             0.5, 4, 0.25, multiplier,
-            'Más zoom = se ve menos mundo y se cargan menos chunks.'
+            { hint: true }
         )
     ]),
 
-    group('tracking', 'Seguimiento', [
+    group('tracking', [
+
         slider(
-            'cameraSmooth', 'Rapidez de seguimiento',
+            C, 'cameraSmooth',
             2, 20, 1, integer,
-            'Más alto = la cámara se pega más al personaje.'
+            { hint: true }
         )
     ]),
 
-    group('worldLoading', 'Carga del mundo', [
-        select(
-            'chunkMargin',
-            'Chunks extra alrededor de la vista',
-            [
-                { value: 1, label: '1 (menos memoria y CPU)' },
-                { value: 2, label: '2 (recomendado)' },
-                { value: 3, label: '3 (mayor distancia de carga)' }
-            ],
-            'Terreno que se carga fuera de la pantalla.'
-        )
+    group('worldLoading', [
+
+        select(C, 'chunkMargin', [
+            option(1, 'chunkMargin.low'),
+            option(2, 'chunkMargin.medium'),
+            option(3, 'chunkMargin.high')
+        ], {
+            hint: true
+        })
     ])
 ];
 
@@ -386,148 +305,150 @@ export const CAMERA_SCHEMA = [
 // PARTICLES
 // ==================================================
 
+const P = 'particles';
+
 export const PARTICLES_SCHEMA = [
 
-    group('quantity', 'Cantidad', [
+    group('quantity', [
 
         slider(
-            'particleMaxDense', 'Máximo de líquidos y polvos',
+            P, 'particleMaxDense',
             500, 12000, 250, integer,
-            'Al bajarlo se borran las que sobran. Más partículas = LiquidFun más lento.'
+            { hint: true }
         ),
 
         slider(
-            'particleMaxGas', 'Máximo de gases',
+            P, 'particleMaxGas',
             200, 6000, 100, integer
         ),
 
-        toggle(
-            'poolsEnabled', 'Piletas en las cuevas',
-            'Lagos de agua, lava, ácido y petróleo en los chunks nuevos.'
-        )
+        toggle(P, 'poolsEnabled', true)
     ]),
 
-    group('appearance', 'Tamaño y aspecto', [
+    group('appearance', [
 
         slider(
-            'particleRadius', 'Radio físico',
+            P, 'particleRadius',
             0.05, 0.14, 0.01,
-            (v) => `${Math.round(v * 100)} px`,
-            'Tamaño físico en LiquidFun. Durante una partida, al aplicarlo se reinicia el mundo.',
-            true
+            (value) => `${Math.round(value * 100)} px`,
+            {
+                hint: true,
+                commit: true
+            }
         ),
 
         slider(
-            'liquidSize', 'Tamaño visual de líquidos',
+            P, 'liquidSize',
             0.5, 2, 0.05, percentage
         ),
 
         slider(
-            'powderSize', 'Tamaño visual de polvos',
+            P, 'powderSize',
             0.5, 2, 0.05, percentage
         ),
 
         slider(
-            'gasSize', 'Tamaño visual de gases',
+            P, 'gasSize',
             0.5, 3, 0.05, percentage
         ),
 
         slider(
-            'gasOpacity', 'Opacidad de gases',
+            P, 'gasOpacity',
             0.2, 2, 0.05, percentage
         ),
 
         slider(
-            'liquidCohesion', 'Cohesión visual de líquidos',
+            P, 'liquidCohesion',
             0.2, 0.8, 0.02,
-            (v) => v.toFixed(2),
-            'Más bajo = líquido más unido.'
+            (value) => value.toFixed(2),
+            { hint: true }
         )
     ]),
 
-    group('physics', 'Física (LiquidFun)', [
+    group('physics', [
 
-        select(
-            'particleIterations', 'Calidad de la física',
-            [
-                { value: 0, label: 'Automática (recomendada)' },
-                { value: 1, label: '1 subpaso (más rápido)' },
-                { value: 2, label: '2 subpasos' },
-                { value: 3, label: '3 subpasos' },
-                { value: 4, label: '4 subpasos (más estable)' }
-            ],
-            'Subpasos del solver por cada paso de física.'
-        ),
+        select(P, 'particleIterations', [
+
+            option(0, 'iterations.auto'),
+
+            option(1, 'iterations.one'),
+
+            option(2, 'iterations.two'),
+
+            option(3, 'iterations.three'),
+
+            option(4, 'iterations.four')
+
+        ], {
+            hint: true
+        }),
 
         slider(
-            'particleDensity', 'Densidad',
+            P, 'particleDensity',
             0.25, 4, 0.05, multiplier,
-            'Cuánto empujan las partículas.'
+            { hint: true }
         ),
 
         slider(
-            'particleGravity', 'Gravedad de líquidos y polvos',
+            P, 'particleGravity',
             0, 3, 0.05, multiplier
         ),
 
         slider(
-            'particleDamping', 'Amortiguación de choques',
+            P, 'particleDamping',
             0, 3, 0.05, multiplier,
-            'Más alto = rebotan menos entre ellas.'
+            { hint: true }
         )
     ]),
 
-    group('gases', 'Gases', [
+    group('gases', [
 
         slider(
-            'gasRise', 'Fuerza de subida / bajada',
+            P, 'gasRise',
             0, 3, 0.05, multiplier
         ),
 
         slider(
-            'gasDiffusion', 'Dispersión',
+            P, 'gasDiffusion',
             0, 4, 0.05, multiplier,
-            'Movimiento aleatorio.'
+            { hint: true }
         ),
 
         slider(
-            'gasDrag', 'Rozamiento con el aire',
+            P, 'gasDrag',
             0, 3, 0.05, multiplier
         )
     ]),
 
-    group('stream', 'Arma (chorro)', [
+    group('stream', [
 
         slider(
-            'streamRate', 'Caudal',
+            P, 'streamRate',
             0.25, 4, 0.05, multiplier,
-            'Partículas por segundo.'
+            { hint: true }
         ),
 
         slider(
-            'streamSpeed', 'Velocidad del chorro',
+            P, 'streamSpeed',
             0.25, 3, 0.05, multiplier
         )
     ]),
 
-    group('performance', 'Rendimiento', [
+    group('performance', [
 
-        select(
-            'particleZone',
-            'Chunks simulados alrededor de la vista',
-            [
-                { value: 0, label: '0 (solo lo visible)' },
-                { value: 1, label: '1 (recomendado)' },
-                { value: 2, label: '2 (simula más lejos)' }
-            ],
-            'Fuera de esta zona las partículas se guardan.'
-        ),
+        select(P, 'particleZone', [
 
-        toggle(
-            'particleSmoothing',
-            'Movimiento suave a FPS altos',
-            'Suaviza el movimiento entre los pasos de física.'
-        )
+            option(0, 'particleZone.zero'),
+
+            option(1, 'particleZone.one'),
+
+            option(2, 'particleZone.two')
+
+        ], {
+            hint: true
+        }),
+
+        toggle(P, 'particleSmoothing', true)
     ])
 ];
 
@@ -536,75 +457,68 @@ export const PARTICLES_SCHEMA = [
 // SOUND
 // ==================================================
 
+const S = 'sound';
+
 export const SOUND_SCHEMA = [
 
-    group('volume', 'Volumen', [
+    group('volume', [
 
         slider(
-            'masterVolume', 'Volumen general',
+            S, 'masterVolume',
             0, 1, 0.05, percentage
         ),
 
         slider(
-            'musicVolume', 'Música',
+            S, 'musicVolume',
             0, 1, 0.05, percentage
         ),
 
         slider(
-            'sfxVolume', 'Efectos',
+            S, 'sfxVolume',
             0, 1, 0.05, percentage
         ),
 
         slider(
-            'ambientVolume', 'Ambiente de la cueva',
+            S, 'ambientVolume',
             0, 1, 0.05, percentage
         ),
 
         slider(
-            'uiVolume', 'Interfaz',
+            S, 'uiVolume',
             0, 1, 0.05, percentage
         ),
 
-        toggle('muted', 'Silenciar todo (N)')
+        toggle(S, 'muted')
     ]),
 
-    group('music', 'Música', [
+    group('music', [
 
-        toggle('musicEnabled', 'Música de fondo'),
+        toggle(S, 'musicEnabled'),
 
-        toggle(
-            'dynamicMusic', 'Música dinámica',
-            'Cambia la música según el peligro durante la partida.'
-        )
+        toggle(S, 'dynamicMusic', true)
     ]),
 
-    group('advanced', 'Avanzado', [
+    group('advanced', [
 
-        toggle(
-            'caveReverb', 'Eco de la cueva',
-            'Reverberación natural de los efectos y el ambiente.'
-        ),
+        toggle(S, 'caveReverb', true),
 
-        toggle(
-            'spatialAudio', 'Sonido estéreo posicional',
-            'Distribuye los sonidos según su posición en el mundo.'
-        ),
+        toggle(S, 'spatialAudio', true),
 
-        toggle(
-            'backgroundAudio', 'Sonar en segundo plano',
-            'Mantiene el audio cuando la ventana pierde el foco.'
-        ),
+        toggle(S, 'backgroundAudio', true),
 
-        select(
-            'maxVoices', 'Sonidos simultáneos',
-            [
-                { value: 16, label: '16 (equipos modestos)' },
-                { value: 24, label: '24' },
-                { value: 32, label: '32 (recomendado)' },
-                { value: 48, label: '48' }
-            ],
-            'Cantidad máxima de sonidos simultáneos.'
-        )
+        select(S, 'maxVoices', [
+
+            option(16, 'voices.low'),
+
+            option(24, 'voices.medium'),
+
+            option(32, 'voices.recommended'),
+
+            option(48, 'voices.high')
+
+        ], {
+            hint: true
+        })
     ])
 ];
 
@@ -613,94 +527,68 @@ export const SOUND_SCHEMA = [
 // EFFECTS
 // ==================================================
 
+const E = 'effects';
+
 export const EFFECTS_SCHEMA = [
 
-    group('animations', 'Animaciones', [
+    group('animations', [
 
-        toggle(
-            'vfx', 'Animaciones de efectos (pixelfx)',
-            'Explosiones, chispas, salpicaduras y otros efectos.'
-        ),
+        toggle(E, 'vfx', true),
 
-        toggle(
-            'hitStop', 'Hit-stop',
-            'Pausa breve para dar sensación de impacto.'
-        )
+        toggle(E, 'hitStop', true)
     ]),
 
-    group('screen', 'Cámara y pantalla', [
+    group('screen', [
 
         slider(
-            'screenShake', 'Temblor de pantalla',
+            E, 'screenShake',
             0, 1.5, 0.05, percentage
         ),
 
-        toggle(
-            'damageVignette',
-            'Viñeta roja al recibir daño'
-        )
+        toggle(E, 'damageVignette')
     ])
 ];
 
 
 // ==================================================
-// CONTROLS
+// KEYBOARD AND MOUSE CONTROLS
 // ==================================================
 
 export const CONTROLS_SCHEMA = [
-    {
-        keys: 'W A S D / flechas',
-        description: 'Moverse · W / espacio: propulsor'
-    },
-    {
-        keys: 'Click izquierdo',
-        description: 'Disparar arma'
-    },
-    {
-        keys: 'X',
-        description: 'Cambiar arma'
-    },
-    {
-        keys: 'Click derecho',
-        description: 'Disparar elemento seleccionado'
-    },
-    {
-        keys: 'Rueda',
-        description: 'Modificar caudal, potencia y dispersión'
-    },
-    {
-        keys: '1 – 0 · Q / E',
-        description: 'Elegir habilidad'
-    },
-    {
-        keys: 'Shift + número',
-        description: 'Guardar habilidad en esa tecla'
-    },
-    {
-        keys: 'T',
-        description: 'Ocultar panel de herramientas'
-    },
-    {
-        keys: '+ / − · Ctrl + rueda',
-        description: 'Zoom de cámara'
-    },
-    {
-        keys: 'N',
-        description: 'Silenciar'
-    },
-    {
-        keys: 'F',
-        description: 'Pantalla completa'
-    },
-    {
-        keys: 'F10',
-        description: 'Monitor de rendimiento (benchmark)'
-    },
-    {
-        keys: 'Esc',
-        description: 'Pausa y configuración'
-    }
-];
+
+    'movement',
+
+    'shoot',
+
+    'switchWeapon',
+
+    'shootElement',
+
+    'scroll',
+
+    'abilities',
+
+    'saveAbility',
+
+    'tools',
+
+    'zoom',
+
+    'mute',
+
+    'fullscreen',
+
+    'benchmark',
+
+    'pause'
+
+].map((id) => ({
+
+    keys: `settings.controls.${id}.keys`,
+
+    description: `settings.controls.${id}.description`
+
+}));
 
 
 // ==================================================
@@ -708,18 +596,42 @@ export const CONTROLS_SCHEMA = [
 // ==================================================
 
 export const SETTINGS_SCHEMA = {
+
     graphics: GRAPHICS_SCHEMA,
+
     camera: CAMERA_SCHEMA,
+
     particles: PARTICLES_SCHEMA,
+
     sound: SOUND_SCHEMA,
+
     effects: EFFECTS_SCHEMA
+
 };
 
+
+// ==================================================
+// SETTINGS TABS
+// ==================================================
+
 export const SETTINGS_TABS = [
-    { id: 'graphics', label: 'Gráficos' },
-    { id: 'camera', label: 'Cámara' },
-    { id: 'particles', label: 'Partículas' },
-    { id: 'sound', label: 'Sonido' },
-    { id: 'effects', label: 'Efectos' },
-    { id: 'controls', label: 'Controles' }
-];
+
+    'graphics',
+
+    'camera',
+
+    'particles',
+
+    'sound',
+
+    'effects',
+
+    'controls'
+
+].map((id) => ({
+
+    id,
+
+    label: `settings.tabs.${id}`
+
+}));

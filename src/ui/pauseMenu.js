@@ -3,12 +3,18 @@ import { settings } from '../core/settings.js';
 import { sound } from '../audio/sound.js';
 
 import {
+    translate,
+    onLanguageChange
+} from '../i18n/i18n.js';
+
+import {
     SettingsView
 } from './settings/SettingsView.js';
 
 import {
     SettingsController
 } from './settings/SettingsController.js';
+
 
 export class PauseMenu {
 
@@ -27,7 +33,18 @@ export class PauseMenu {
         this.build();
 
         this.bindEvents();
+
+        this.refreshLanguage();
+
+        this.unsubscribeLanguage = onLanguageChange(
+            () => this.refreshLanguage()
+        );
     }
+
+
+    // ==================================================
+    // BUILD
+    // ==================================================
 
     build() {
 
@@ -38,6 +55,7 @@ export class PauseMenu {
         root.hidden = true;
 
         root.innerHTML = `
+
             <div
                 class="pause-panel"
                 role="dialog"
@@ -49,27 +67,25 @@ export class PauseMenu {
 
                     <div class="pause-heading">
 
-                    <span class="pause-eyebrow">
-                        CAVE EXPLORER
-                    </span>
+                        <span class="pause-eyebrow">
 
-                    <h2
-                        id="pause-title"
-                        data-i18n="controls.pause"
-                    >
-                        PAUSA
-                    </h2>
+                            CAVE EXPLORER
 
-                </div>
+                        </span>
+
+                        <h2 id="pause-title"></h2>
+
+                    </div>
 
                     <button
                         type="button"
                         class="pause-close"
-                        aria-label="Cerrar menú"
                         data-sound="none"
                         data-hover="on"
                     >
+
                         Esc
+
                     </button>
 
                 </header>
@@ -83,9 +99,7 @@ export class PauseMenu {
                         class="pause-btn ghost"
                         data-act="restart"
                         data-sound="ui_back"
-                    >
-                        Reiniciar partida
-                    </button>
+                    ></button>
 
                     <button
                         type="button"
@@ -93,9 +107,7 @@ export class PauseMenu {
                         data-act="resume"
                         data-sound="none"
                         data-hover="on"
-                    >
-                        Continuar
-                    </button>
+                    ></button>
 
                 </footer>
 
@@ -106,6 +118,18 @@ export class PauseMenu {
 
         this.root = root;
 
+        this.title = root.querySelector('#pause-title');
+
+        this.closeButton = root.querySelector('.pause-close');
+
+        this.resumeButton = root.querySelector(
+            '[data-act="resume"]'
+        );
+
+        this.restartButton = root.querySelector(
+            '[data-act="restart"]'
+        );
+
         const settingsHost = root.querySelector(
             '.pause-settings-host'
         );
@@ -115,7 +139,9 @@ export class PauseMenu {
         );
 
         this.settingsController = new SettingsController(
+
             this.settingsView,
+
             {
                 onTestSound: () => {
 
@@ -133,41 +159,83 @@ export class PauseMenu {
         this.settingsController.init();
     }
 
+
+    // ==================================================
+    // LOCALIZATION
+    // ==================================================
+
+    refreshLanguage() {
+
+        this.title.textContent = translate(
+            'settings.pause.title'
+        );
+
+        this.resumeButton.textContent = translate(
+            'settings.pause.resume'
+        );
+
+        this.restartButton.textContent = translate(
+            'settings.pause.restart'
+        );
+
+        this.closeButton.setAttribute(
+
+            'aria-label',
+
+            translate('settings.pause.close')
+        );
+    }
+
+
+    // ==================================================
+    // EVENTS
+    // ==================================================
+
     bindEvents() {
 
         const options = {
+
             signal: this.abortController.signal
+
         };
 
-        this.root.querySelector('.pause-close')
-            .addEventListener(
-                'click',
-                () => this.close(),
-                options
-            );
+        this.closeButton.addEventListener(
 
-        this.root.querySelector('[data-act="resume"]')
-            .addEventListener(
-                'click',
-                () => this.close(),
-                options
-            );
+            'click',
 
-        this.root.querySelector('[data-act="restart"]')
-            .addEventListener(
-                'click',
-                () => {
+            () => this.close(),
 
-                    this.close();
+            options
+        );
 
-                    this.onRestart?.();
+        this.resumeButton.addEventListener(
 
-                },
-                options
-            );
+            'click',
+
+            () => this.close(),
+
+            options
+        );
+
+        this.restartButton.addEventListener(
+
+            'click',
+
+            () => {
+
+                this.close();
+
+                this.onRestart?.();
+
+            },
+
+            options
+        );
 
         this.root.addEventListener(
+
             'pointerdown',
+
             (event) => {
 
                 if (event.target === this.root) {
@@ -175,17 +243,21 @@ export class PauseMenu {
                     this.close();
                 }
             },
+
             options
         );
 
         window.addEventListener(
+
             'keydown',
+
             (event) => {
 
                 if (
                     event.key !== 'Escape' ||
                     event.repeat
                 ) {
+
                     return;
                 }
 
@@ -193,9 +265,15 @@ export class PauseMenu {
 
                 this.toggle();
             },
+
             options
         );
     }
+
+
+    // ==================================================
+    // SETTINGS
+    // ==================================================
 
     refresh() {
 
@@ -206,6 +284,11 @@ export class PauseMenu {
 
         this.settingsView.showTab(id);
     }
+
+
+    // ==================================================
+    // PAUSE STATE
+    // ==================================================
 
     toggle() {
 
@@ -227,6 +310,8 @@ export class PauseMenu {
 
         this.refresh();
 
+        this.refreshLanguage();
+
         this.root.hidden = false;
 
         requestAnimationFrame(() => {
@@ -237,10 +322,11 @@ export class PauseMenu {
             }
         });
 
-        this.root.querySelector('[data-act="resume"]')
-            .focus({
-                preventScroll: true
-            });
+        this.resumeButton.focus({
+
+            preventScroll: true
+
+        });
 
         sound.play('ui_open');
 
@@ -262,11 +348,20 @@ export class PauseMenu {
         this.onClose?.();
     }
 
+
+    // ==================================================
+    // LIFECYCLE
+    // ==================================================
+
     destroy() {
 
         this.close();
 
         this.abortController.abort();
+
+        this.unsubscribeLanguage?.();
+
+        this.unsubscribeLanguage = null;
 
         this.settingsController.destroy();
 
