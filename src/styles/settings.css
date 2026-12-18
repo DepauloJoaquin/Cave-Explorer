@@ -1,0 +1,882 @@
+/* ==================================================
+   SETTINGS — DESIGN TOKENS
+   ================================================== */
+
+.settings-view {
+
+    --settings-bg: #0d1720;
+    --settings-surface: #14222c;
+    --settings-surface-hover: #1a303b;
+
+    --settings-border: #304751;
+
+    --settings-accent: #9ad8d1;
+
+    --settings-text: #edf1ed;
+    --settings-muted: #91a5af;
+
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+    min-height: 0;
+
+    color: var(--settings-text);
+
+    font-family: inherit;
+    font-size: 13px;
+}
+
+.settings-view [hidden] {
+    display: none !important;
+}
+
+
+/* ==================================================
+   GPU INFORMATION
+   ================================================== */
+
+.settings-gpu {
+
+    flex-shrink: 0;
+
+    margin: 0;
+
+    padding: 12px 20px;
+
+    border-bottom: 1px solid var(--settings-border);
+
+    background: #101c25;
+
+    color: var(--settings-muted);
+
+    font-size: 11px;
+
+    letter-spacing: 0.04em;
+}
+
+
+/* ==================================================
+   LAYOUT
+   ================================================== */
+
+.settings-layout {
+
+    display: grid;
+
+    grid-template-columns: 190px minmax(0, 1fr);
+
+    flex: 1;
+
+    min-height: 0;
+    min-width: 0;
+
+    overflow: hidden;
+}
+
+
+/* ==================================================
+   SIDEBAR NAVIGATION
+   ================================================== */
+
+.settings-view .settings-tabs {
+
+    display: flex;
+    flex-direction: column;
+
+    align-items: stretch;
+
+    gap: 5px;
+
+    min-width: 0;
+    min-height: 0;
+
+    padding: 16px 12px;
+
+    overflow-y: auto;
+
+    background: #0a131b;
+
+    border: 0;
+
+    border-right: 1px solid var(--settings-border);
+}
+
+.settings-view .settings-tabs button {
+
+    position: relative;
+
+    display: flex;
+
+    align-items: center;
+
+    min-height: 44px;
+
+    padding: 12px 16px;
+
+    background: transparent;
+
+    border: 1px solid transparent;
+    border-radius: 6px;
+
+    color: var(--settings-muted);
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+
+    letter-spacing: 0.04em;
+
+    text-align: left;
+    text-transform: none;
+
+    cursor: pointer;
+
+    transition:
+        color 150ms ease,
+        background 150ms ease,
+        border-color 150ms ease;
+}
+
+.settings-view .settings-tabs button:hover {
+
+    color: var(--settings-text);
+
+    background: var(--settings-surface);
+}
+
+.settings-view .settings-tabs button.active {
+
+    color: var(--settings-accent);
+
+    background: #20383e;
+
+    border-color: #36575e;
+}
+
+.settings-view .settings-tabs button.active::after {
+
+    position: absolute;
+
+    inset: 8px auto 8px 0;
+
+    width: 3px;
+    height: auto;
+
+    background: var(--settings-accent);
+
+    border-radius: 2px;
+
+    box-shadow: none;
+
+    content: '';
+}
+
+
+/* ==================================================
+   CONTENT
+   ================================================== */
+
+.settings-view .settings-body {
+
+    min-width: 0;
+    min-height: 0;
+
+    padding: 22px 28px;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    background: var(--settings-bg);
+
+    scrollbar-width: thin;
+
+    scrollbar-color:
+        #405d66
+        transparent;
+}
+
+.settings-category-title {
+
+    margin: 0 0 24px;
+
+    color: var(--settings-text);
+
+    font-size: 24px;
+    font-weight: 700;
+
+    letter-spacing: 0.03em;
+}
+
+.settings-view .settings-section {
+
+    min-width: 0;
+}
+
+.settings-view .settings-section h3 {
+
+    margin: 28px 0 10px;
+
+    padding-bottom: 9px;
+
+    border-bottom: 1px solid var(--settings-border);
+
+    color: var(--settings-accent);
+
+    font-size: 10px;
+    font-weight: 700;
+
+    letter-spacing: 0.16em;
+
+    text-transform: uppercase;
+}
+
+.settings-view .settings-section h3:first-of-type {
+
+    margin-top: 0;
+}
+
+
+/* ==================================================
+   SETTINGS ROWS
+   ================================================== */
+
+.settings-view .pause-row {
+
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, 1fr)
+        minmax(0, 220px);
+
+    align-items: center;
+
+    gap: 20px;
+
+    min-height: 54px;
+
+    margin-bottom: 5px;
+
+    padding: 12px;
+
+    border: 1px solid transparent;
+    border-radius: 6px;
+
+    cursor: pointer;
+
+    transition:
+        background 150ms ease,
+        border-color 150ms ease;
+}
+
+.settings-view .pause-row:hover {
+
+    background: var(--settings-surface);
+
+    border-color: #30475166;
+}
+
+.settings-view .pause-label {
+
+    color: var(--settings-text);
+
+    font-size: 13px;
+    font-weight: 600;
+
+    overflow-wrap: anywhere;
+}
+
+.settings-view .pause-label small {
+
+    display: block;
+
+    margin-top: 6px;
+
+    color: var(--settings-muted);
+
+    font-size: 11px;
+    font-weight: 400;
+
+    line-height: 1.6;
+}
+
+.settings-view .pause-row.dimmed {
+
+    opacity: 0.45;
+}
+
+
+/* ==================================================
+   SELECT
+   ================================================== */
+
+.settings-view .pause-row select {
+
+    width: 100%;
+
+    min-width: 0;
+    min-height: 36px;
+
+    padding: 8px 10px;
+
+    background: #101d27;
+
+    color: var(--settings-text);
+
+    border: 1px solid var(--settings-border);
+    border-radius: 5px;
+
+    font-family: inherit;
+    font-size: 11px;
+
+    cursor: pointer;
+}
+
+.settings-view .pause-row select:hover {
+
+    border-color: var(--settings-accent);
+}
+
+
+/* ==================================================
+   TOGGLE
+   ================================================== */
+
+.settings-view .pause-toggle {
+
+    grid-template-columns:
+        minmax(0, 1fr)
+        auto;
+}
+
+.settings-view .pause-toggle input {
+
+    appearance: none;
+
+    position: relative;
+
+    width: 42px;
+    height: 24px;
+
+    margin: 0;
+
+    background: #21313d;
+
+    border: 1px solid #40565f;
+    border-radius: 20px;
+
+    cursor: pointer;
+
+    transition:
+        background 160ms ease,
+        border-color 160ms ease;
+}
+
+.settings-view .pause-toggle input::after {
+
+    position: absolute;
+
+    top: 3px;
+    left: 3px;
+
+    width: 16px;
+    height: 16px;
+
+    border-radius: 50%;
+
+    background: #71858f;
+
+    content: '';
+
+    transition:
+        transform 160ms ease,
+        background 160ms ease;
+}
+
+.settings-view .pause-toggle input:checked {
+
+    background: #397d77;
+
+    border-color: var(--settings-accent);
+}
+
+.settings-view .pause-toggle input:checked::after {
+
+    transform: translateX(18px);
+
+    background: #edf1ed;
+}
+
+
+/* ==================================================
+   SLIDERS
+   ================================================== */
+
+.settings-view .pause-slider {
+
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, 1fr)
+        55px;
+
+    align-items: center;
+
+    gap: 12px;
+}
+
+.settings-view .pause-slider input {
+
+    width: 100%;
+
+    min-width: 0;
+
+    margin: 0;
+
+    accent-color: var(--settings-accent);
+
+    cursor: pointer;
+}
+
+.settings-view .pause-slider output {
+
+    color: var(--settings-accent);
+
+    font-size: 11px;
+    font-weight: 600;
+
+    font-variant-numeric: tabular-nums;
+
+    text-align: right;
+}
+
+
+/* ==================================================
+   ACTION BUTTONS
+   ================================================== */
+
+.settings-view .pause-btn {
+
+    min-height: 36px;
+
+    padding: 9px 15px;
+
+    background: #14222c;
+
+    color: var(--settings-text);
+
+    border: 1px solid var(--settings-border);
+    border-radius: 5px;
+
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        border-color 150ms ease,
+        background 150ms ease;
+}
+
+.settings-view .pause-btn:hover {
+
+    background: var(--settings-surface-hover);
+
+    border-color: var(--settings-accent);
+
+    color: var(--settings-accent);
+}
+
+.settings-view .pause-reset {
+
+    display: flex;
+
+    justify-content: flex-end;
+
+    margin-top: 20px;
+}
+
+
+/* ==================================================
+   KEYBOARD CONTROLS
+   ================================================== */
+
+.settings-view .pause-keys {
+
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, 190px)
+        minmax(0, 1fr);
+
+    align-items: center;
+
+    gap: 0;
+
+    margin: 0;
+}
+
+.settings-view .pause-keys dt,
+.settings-view .pause-keys dd {
+
+    margin: 0;
+
+    padding: 14px 10px;
+
+    border-bottom: 1px solid #30475166;
+
+    line-height: 1.5;
+
+    overflow-wrap: anywhere;
+}
+
+.settings-view .pause-keys dt {
+
+    color: var(--settings-accent);
+
+    font-size: 12px;
+    font-weight: 700;
+
+    white-space: normal;
+}
+
+.settings-view .pause-keys dd {
+
+    color: var(--settings-muted);
+
+    font-size: 12px;
+}
+
+
+/* ==================================================
+   FOOTER
+   ================================================== */
+
+.settings-footer {
+
+    display: flex;
+
+    justify-content: flex-end;
+
+    flex-shrink: 0;
+
+    padding: 12px 20px;
+
+    background: #0a131b;
+
+    border-top: 1px solid var(--settings-border);
+}
+
+.settings-footer .pause-reset {
+
+    margin: 0;
+}
+
+
+/* ==================================================
+   ACCESSIBILITY
+   ================================================== */
+
+.settings-view button:focus-visible,
+.settings-view select:focus-visible,
+.settings-view input:focus-visible {
+
+    outline: 2px solid var(--settings-accent);
+
+    outline-offset: 3px;
+}
+
+
+/* ==================================================
+   MAIN MENU INTEGRATION
+   ================================================== */
+
+.menu-content:has(.menu-settings-screen:not([hidden])) {
+
+    width: 100%;
+
+    max-width: none;
+
+    padding: 24px clamp(16px, 5vw, 80px);
+
+    justify-self: stretch;
+
+    box-sizing: border-box;
+}
+
+.menu-settings-screen {
+
+    width: min(1120px, 100%);
+
+    max-width: none;
+    min-width: 0;
+}
+
+#main-settings-host {
+
+    width: 100%;
+
+    height: min(650px, 65vh);
+
+    min-height: 0;
+
+    margin: 20px 0;
+
+    overflow: hidden;
+
+    background: #0d1720;
+
+    border: 1px solid #304751;
+    border-radius: 10px;
+
+    box-shadow: 0 20px 70px #0008;
+}
+
+
+/* ==================================================
+   PAUSE MENU INTEGRATION
+   ================================================== */
+
+.pause-settings-host {
+
+    flex: 1;
+
+    min-height: 0;
+    min-width: 0;
+
+    overflow: hidden;
+}
+
+.pause-panel {
+
+    width: min(1120px, 95vw);
+
+    height: min(800px, 92vh);
+
+    min-height: 0;
+
+    background: #0d1720;
+
+    border: 1px solid #304751;
+    border-radius: 10px;
+
+    box-shadow: 0 24px 80px #000b;
+}
+
+.pause-menu {
+
+    background: #03080cbb;
+
+    backdrop-filter: blur(8px);
+}
+
+.pause-head {
+
+    flex-shrink: 0;
+
+    padding: 20px 24px;
+
+    border-bottom: 1px solid #304751;
+}
+
+.pause-head h2 {
+
+    color: #edf1ed;
+
+    font-size: 22px;
+
+    letter-spacing: 0.15em;
+}
+
+.pause-foot {
+
+    flex-shrink: 0;
+
+    padding: 14px 24px;
+
+    border-top: 1px solid #304751;
+
+    background: #0a131b;
+}
+
+.pause-foot .pause-btn.primary {
+
+    background: #9ad8d1;
+
+    color: #0a151c;
+
+    border-color: #9ad8d1;
+
+    box-shadow: none;
+}
+
+.pause-foot .pause-btn.primary:hover {
+
+    background: #b5ece5;
+}
+
+.pause-close {
+
+    color: #91a5af;
+
+    background: #14222c;
+
+    border-color: #304751;
+}
+
+
+/* ==================================================
+   RESPONSIVE
+   ================================================== */
+
+@media (max-width: 850px) {
+
+    .settings-layout {
+
+        grid-template-columns:
+            150px minmax(0, 1fr);
+    }
+
+    .settings-view .settings-body {
+
+        padding: 18px;
+    }
+
+    .settings-view .pause-row {
+
+        grid-template-columns:
+            minmax(0, 1fr)
+            minmax(0, 170px);
+
+        gap: 12px;
+    }
+
+    .settings-view .pause-toggle {
+
+        grid-template-columns:
+            minmax(0, 1fr) auto;
+    }
+}
+
+@media (max-width: 650px) {
+
+    .settings-layout {
+
+        grid-template-columns: minmax(0, 1fr);
+
+        grid-template-rows:
+            auto minmax(0, 1fr);
+    }
+
+    .settings-view .settings-tabs {
+
+        flex-direction: row;
+
+        padding: 8px;
+
+        overflow-x: auto;
+        overflow-y: hidden;
+
+        border-right: 0;
+
+        border-bottom: 1px solid #304751;
+    }
+
+    .settings-view .settings-tabs button {
+
+        flex: none;
+
+        min-height: 36px;
+
+        padding: 8px 12px;
+    }
+
+    .settings-view .settings-tabs button.active::after {
+
+        inset: auto 8px 0;
+
+        width: auto;
+        height: 2px;
+    }
+
+    .settings-view .settings-body {
+
+        padding: 14px;
+    }
+
+    .settings-view .pause-row {
+
+        grid-template-columns: minmax(0, 1fr);
+
+        gap: 10px;
+    }
+
+    .settings-view .pause-toggle {
+
+        grid-template-columns:
+            minmax(0, 1fr) auto;
+    }
+
+    .settings-view .pause-keys {
+
+        grid-template-columns:
+            minmax(0, 110px)
+            minmax(0, 1fr);
+    }
+
+    .settings-category-title {
+
+        font-size: 20px;
+    }
+
+    #main-settings-host {
+
+        height: 58vh;
+    }
+
+    .pause-panel {
+
+        width: 100%;
+
+        height: calc(100dvh - 32px);
+    }
+
+    .pause-head,
+    .pause-foot {
+
+        padding: 14px;
+    }
+}
+
+
+/* ==================================================
+   REDUCED MOTION
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .settings-view *,
+    .settings-view *::after {
+
+        transition: none !important;
+    }
+}
+
+.pause-heading {
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 6px;
+}
+
+.pause-eyebrow {
+
+    color: #9ad8d1;
+
+    font-size: 10px;
+    font-weight: 700;
+
+    letter-spacing: 0.24em;
+}

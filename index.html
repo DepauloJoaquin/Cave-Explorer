@@ -1,7 +1,8 @@
-
 <!doctype html>
-<html lang="es">
-  <head>
+<html lang="es" class="i18n-loading">
+
+<head>
+
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#080d17" />
@@ -9,142 +10,608 @@
     <title>Cave Explorer</title>
 
     <link rel="stylesheet" href="./style.css" />
-  </head>
 
-  <body>
-    <div id="game" aria-label="Juego de exploración de cuevas"></div>
+    <link rel="stylesheet" href="./src/styles/mainMenu.css" />
 
-    <!-- HUD -->
-    <div class="hud">
-      <div class="brand">
-        <span class="brand-symbol">◆</span>
+    <link rel="stylesheet" href="./src/styles/settings.css" />
 
-        <div>
-          <b>CAVE EXPLORER</b>
-          <small>EXPLORACIÓN</small>
-        </div>
-      </div>
+</head>
 
-      <div class="coordinates">
-        <span class="online-dot"></span>
-        <span id="coordinates">X 0 · Y 0</span>
+<body>
 
-        <span class="separator">/</span>
-        <span id="chunk-count">0 chunks</span>
+    <!-- ======================================
+         MAIN MENU
+         ====================================== -->
 
-        <span class="separator">/</span>
-        <span class="fps" id="fps">-- FPS</span>
-      </div>
-    </div>
+    <section id="main-menu" class="main-menu">
 
-    <!-- Player vitals -->
-    <div class="vitals">
-      <div class="vital-row">
-        <span class="vital-icon">+</span>
+        <!-- Background -->
 
-        <div class="health-bar">
-          <div class="health-fill" id="health-fill"></div>
-          <div class="health-ghost" id="health-ghost"></div>
-        </div>
+        <div class="menu-background" aria-hidden="true"></div>
+        <div class="menu-overlay" aria-hidden="true"></div>
 
-        <span class="health-text" id="health-text">100</span>
-      </div>
+        <!-- Menu header -->
 
-      <div class="vital-stats">
-        <span>BAJAS <b id="kill-count">0</b></span>
+        <header class="menu-header">
 
-        <span class="divider"></span>
+            <div class="menu-brand">
 
-        <span>CRIATURAS <b id="enemy-count">0</b>/5</span>
+                <span class="menu-brand-symbol">◆</span>
 
-        <span class="divider"></span>
+                <span>CAVE EXPLORER</span>
 
-        <button
-          type="button"
-          class="sound-toggle"
-          id="sound-toggle"
-          title="Sonido (N)"
-        >
-          ON
-        </button>
+            </div>
 
-        <span class="divider"></span>
+            <div id="language-selector" class="menu-language">
 
-        <button
-          type="button"
-          class="sound-toggle"
-          id="gun-toggle"
-          title="Cambiar arma (X)"
-        >
-          ESCOPETA
-        </button>
-      </div>
-    </div>
+                <button
+                    type="button"
+                    data-language="es"
+                    aria-pressed="false"
+                    lang="es"
+                    aria-label="Español"
+                >
+                    ES
+                </button>
 
-    <!-- Damage effect -->
+                <span aria-hidden="true">/</span>
+
+                <button
+                    type="button"
+                    data-language="en"
+                    aria-pressed="false"
+                    lang="en"
+                    aria-label="English"
+                >
+                    EN
+                </button>
+
+            </div>
+
+        </header>
+
+        <!-- Menu content -->
+
+        <main class="menu-content">
+
+            <!-- HOME SCREEN -->
+
+            <div class="menu-screen" data-screen="home">
+
+                <span
+                    class="menu-eyebrow"
+                    data-i18n="menu.subtitle"
+                >
+                    Exploración subterránea
+                </span>
+
+                <h1 class="menu-title">
+                    CAVE
+                    <span>EXPLORER</span>
+                </h1>
+
+                <div class="menu-accent"></div>
+
+                <p
+                    class="menu-tagline"
+                    data-i18n="menu.tagline"
+                >
+                    Lo desconocido está debajo.
+                </p>
+
+                <nav class="menu-navigation">
+
+                    <button
+                        type="button"
+                        id="play-button"
+                        class="menu-button menu-button-primary"
+                        data-action="play"
+                    >
+                        <span data-i18n="menu.play">
+                            Jugar
+                        </span>
+
+                        <span aria-hidden="true">›</span>
+
+                    </button>
+
+                    <button
+                        type="button"
+                        class="menu-button"
+                        data-action="settings"
+                    >
+                        <span data-i18n="menu.settings">
+                            Opciones
+                        </span>
+
+                        <span aria-hidden="true">›</span>
+
+                    </button>
+
+                    <button
+                        type="button"
+                        class="menu-button"
+                        data-action="controls"
+                    >
+                        <span data-i18n="menu.controls">
+                            Controles
+                        </span>
+
+                        <span aria-hidden="true">›</span>
+
+                    </button>
+
+                    <button
+                        type="button"
+                        class="menu-button"
+                        data-action="credits"
+                    >
+                        <span data-i18n="menu.credits">
+                            Créditos
+                        </span>
+
+                        <span aria-hidden="true">›</span>
+
+                    </button>
+
+                </nav>
+
+            </div>
+
+            <!-- SETTINGS SCREEN -->
+
+            <div
+                class="menu-screen menu-settings-screen"
+                data-screen="settings"
+                hidden
+            >
+
+                <h2
+                    class="menu-section-title"
+                    data-i18n="menu.settings"
+                >
+                    Opciones
+                </h2>
+
+                <div id="main-settings-host"></div>
+
+                <button
+                    type="button"
+                    class="menu-button"
+                    data-action="back"
+                >
+
+                    <span data-i18n="menu.back">
+                        Volver
+                    </span>
+
+                </button>
+
+            </div>
+
+            <!-- CONTROLS SCREEN -->
+
+            <div
+                class="menu-screen"
+                data-screen="controls"
+                hidden
+            >
+
+                <h2
+                    class="menu-screen-title"
+                    data-i18n="menu.controls"
+                >
+                    Controles
+                </h2>
+
+                <div class="menu-panel menu-controls">
+
+                    <div class="menu-control">
+
+                        <span data-i18n="controls.movement">
+                            Movimiento
+                        </span>
+
+                        <kbd>W A S D / ↑ ← ↓ →</kbd>
+
+                    </div>
+
+                    <div
+                        class="menu-control"
+                        data-i18n="controls.shootWeapon"
+                    >
+                        Click izq: disparar arma
+                    </div>
+
+                    <div
+                        class="menu-control"
+                        data-i18n="controls.shootElement"
+                    >
+                        Click der: disparar elemento
+                    </div>
+
+                    <div
+                        class="menu-control"
+                        data-i18n="controls.ability"
+                    >
+                        1–0 / Q E: habilidad
+                    </div>
+
+                    <div
+                        class="menu-control"
+                        data-i18n="controls.switchWeapon"
+                    >
+                        X: cambiar arma
+                    </div>
+
+                    <div
+                        class="menu-control"
+                        data-i18n="controls.sound"
+                    >
+                        N: sonido
+                    </div>
+
+                    <div
+                        class="menu-control"
+                        data-i18n="controls.fullscreen"
+                    >
+                        F: pantalla completa
+                    </div>
+
+                    <div
+                        class="menu-control"
+                        data-i18n="controls.pause"
+                    >
+                        Esc: menú
+                    </div>
+
+                </div>
+
+                <button
+                    type="button"
+                    class="menu-button menu-back"
+                    data-action="back"
+                >
+                    <span data-i18n="menu.back">
+                        Volver
+                    </span>
+                </button>
+
+            </div>
+
+            <!-- CREDITS SCREEN -->
+
+            <div
+                class="menu-screen"
+                data-screen="credits"
+                hidden
+            >
+
+                <h2
+                    class="menu-screen-title"
+                    data-i18n="menu.credits"
+                >
+                    Créditos
+                </h2>
+
+                <div class="menu-panel">
+
+                    <h3>Cave Explorer</h3>
+
+                    <p data-i18n="menu.projectDescription">
+                        Proyecto independiente de exploración
+                        y simulación de elementos.
+                    </p>
+
+                    <p>PixiJS · LiquidFun · JavaScript</p>
+
+                </div>
+
+                <button
+                    type="button"
+                    class="menu-button menu-back"
+                    data-action="back"
+                >
+                    <span data-i18n="menu.back">
+                        Volver
+                    </span>
+                </button>
+
+            </div>
+
+            <!-- Loading and error messages -->
+
+            <p id="menu-status" role="status"></p>
+
+            <button
+                type="button"
+                class="menu-button"
+                data-action="reload"
+                data-i18n="menu.reload"
+                hidden
+            >
+                Recargar página
+            </button>
+
+        </main>
+
+        <!-- Menu footer -->
+
+        <footer class="menu-footer">
+
+            <span data-i18n="menu.indieProject">
+                Proyecto independiente
+            </span>
+
+            <span>CAVE EXPLORER</span>
+
+        </footer>
+
+    </section>
+
+
+    <!-- ======================================
+         GAME CONTAINER
+         ====================================== -->
+
     <div
-      class="damage-vignette"
-      id="damage-vignette"
+        id="game"
+        data-i18n-aria="accessibility.game"
+        aria-label="Juego de exploración de cuevas"
     ></div>
 
-    <!-- Death screen -->
+
+    <!-- ======================================
+         GAME HUD
+         ====================================== -->
+
+    <div class="hud">
+
+        <div class="brand">
+
+            <span class="brand-symbol">◆</span>
+
+            <div>
+
+                <b>CAVE EXPLORER</b>
+
+                <small data-i18n="hud.exploration">
+                    Exploración
+                </small>
+
+            </div>
+
+        </div>
+
+        <div class="coordinates">
+
+            <span class="online-dot"></span>
+
+            <span id="coordinates">X 0 · Y 0</span>
+
+            <span class="separator">/</span>
+
+            <span id="chunk-count">0 chunks</span>
+
+            <span class="separator">/</span>
+
+            <span class="fps" id="fps">-- FPS</span>
+
+        </div>
+
+    </div>
+
+
+    <!-- ======================================
+         PLAYER VITALS
+         ====================================== -->
+
+    <div class="vitals">
+
+        <div class="vital-row">
+
+            <span class="vital-icon">+</span>
+
+            <div class="health-bar">
+
+                <div
+                    class="health-fill"
+                    id="health-fill"
+                ></div>
+
+                <div
+                    class="health-ghost"
+                    id="health-ghost"
+                ></div>
+
+            </div>
+
+            <span
+                class="health-text"
+                id="health-text"
+            >
+                100
+            </span>
+
+        </div>
+
+        <div class="vital-stats">
+
+            <span>
+
+                <span data-i18n="hud.kills">
+                    Bajas
+                </span>
+
+                <b id="kill-count">0</b>
+
+            </span>
+
+            <span class="divider"></span>
+
+            <span>
+
+                <span data-i18n="hud.enemies">
+                    Criaturas
+                </span>
+
+                <b id="enemy-count">0</b>/5
+            </span>
+
+            <span class="divider"></span>
+
+            <button
+                type="button"
+                class="sound-toggle"
+                id="sound-toggle"
+                title="Sonido (N)"
+                data-i18n-title="audio.toggleSound"
+            >
+                ON
+            </button>
+
+            <span class="divider"></span>
+
+            <button
+                type="button"
+                class="sound-toggle"
+                id="gun-toggle"
+                title="Cambiar arma (X)"
+                data-i18n-title="weapons.toggle"
+            >
+                ESCOPETA
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- ======================================
+         DAMAGE EFFECT
+         ====================================== -->
+
+    <div
+        class="damage-vignette"
+        id="damage-vignette"
+    ></div>
+
+
+    <!-- ======================================
+         DEATH SCREEN
+         ====================================== -->
+
     <div class="death-screen" id="death-screen">
-      <div class="death-title">
-        TE ALCANZARON
-      </div>
 
-      <div class="death-sub">
-        Reiniciando la simulación
-        <span class="death-dots"></span>
-      </div>
+        <div
+            class="death-title"
+            data-i18n="death.title"
+        >
+            Te alcanzaron
+        </div>
 
-      <div class="death-kills" id="death-kills"></div>
+        <div class="death-sub">
+
+            <span data-i18n="death.restarting">
+                Reiniciando la simulación
+            </span>
+
+            <span class="death-dots"></span>
+
+        </div>
+
+        <div
+            class="death-kills"
+            id="death-kills"
+        ></div>
+
     </div>
 
-    <!-- Controls -->
+
+    <!-- ======================================
+         IN-GAME CONTROLS
+         ====================================== -->
+
     <div class="help">
-      <strong>CONTROLES</strong>
 
-      <span>W A S D / ↑ ← ↓ →</span>
+        <strong data-i18n="controls.title">
+            Controles
+        </strong>
 
-      <span class="divider"></span>
+        <span>W A S D / ↑ ← ↓ →</span>
 
-      <span>Click izq: disparar arma</span>
+        <span class="divider"></span>
 
-      <span class="divider"></span>
+        <span data-i18n="controls.shootWeapon">
+            Click izq: disparar arma
+        </span>
 
-      <span>Click der: disparar elemento</span>
+        <span class="divider"></span>
 
-      <span class="divider"></span>
+        <span data-i18n="controls.shootElement">
+            Click der: disparar elemento
+        </span>
 
-      <span>1–0 / Q E: habilidad</span>
+        <span class="divider"></span>
 
-      <span class="divider"></span>
+        <span data-i18n="controls.ability">
+            1–0 / Q E: habilidad
+        </span>
 
-      <span>X: cambiar arma</span>
+        <span class="divider"></span>
 
-      <span class="divider"></span>
+        <span data-i18n="controls.switchWeapon">
+            X: cambiar arma
+        </span>
 
-      <span>N: sonido</span>
+        <span class="divider"></span>
 
-      <span class="divider"></span>
+        <span data-i18n="controls.sound">
+            N: sonido
+        </span>
 
-      <span>F: pantalla completa</span>
+        <span class="divider"></span>
 
-      <span class="divider"></span>
+        <span data-i18n="controls.fullscreen">
+            F: pantalla completa
+        </span>
 
-      <span>Esc: menú</span>
+        <span class="divider"></span>
+
+        <span data-i18n="controls.pause">
+            Esc: menú
+        </span>
+
     </div>
 
-    <!-- World information -->
+
+    <!-- ======================================
+         WORLD INFORMATION
+         ====================================== -->
+
     <div class="corner-label">
-      MUNDO PROCEDURAL
-      <span>·</span>
-      SEED
-      <span id="seed-label"></span>
+
+        <span data-i18n="hud.proceduralWorld">
+            Mundo procedural
+        </span>
+
+        <span>·</span>
+
+        <span data-i18n="hud.seed">
+            Semilla
+        </span>
+
+        <span id="seed-label"></span>
+
     </div>
 
-    <!-- Game entry point -->
+
+    <!-- ======================================
+         APPLICATION ENTRY POINT
+         ====================================== -->
+
     <script type="module" src="./src/main.js"></script>
-  </body>
+
+</body>
+
 </html>
