@@ -1,4 +1,3 @@
-[CaveExplorer_README.md](https://github.com/user-attachments/files/36526322/CaveExplorer_README.md)
 # Cave Explorer
 
 A 2D cave-exploration and survival game prototype developed in JavaScript. Explore a procedurally generated underground world, excavate destructible terrain, fight creatures, and interact with a physics-driven environment.
