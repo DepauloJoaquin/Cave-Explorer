@@ -1,7 +1,7 @@
 import {
-    TOOLS,
-    TOOL_GROUPS
-} from '../tools/tools.js';
+    ToolController,
+    ToolChangeType
+} from '../tools/ToolController.js';
 
 import { sound } from '../audio/sound.js';
 
@@ -26,13 +26,12 @@ import {
 
 export class ToolPanel {
 
-    constructor(root) {
+    constructor(root, controller = null) {
 
-        this.active = TOOLS.find(
-            tool => tool.id === 'element:water'
-        ) ?? TOOLS[0];
+        this.controller =
+            controller ?? new ToolController();
 
-        this.radius = 24;
+        this.ownsController = !controller;
 
         this.buttons = new Map();
 
@@ -42,19 +41,46 @@ export class ToolPanel {
 
         this.lastProbe = null;
 
+        this.onSelect = null;
+
         this.abortController = new AbortController();
 
         this.build(root);
 
         this.bindEvents();
 
-        this.select(this.active);
+        this.unsubscribeController =
+            this.controller.subscribe(
+
+                event => this.handleControllerChange(event)
+            );
+
+        this.syncSelection();
+
+        this.syncRadius();
 
         this.refreshLanguage();
 
         this.unsubscribeLanguage = onLanguageChange(
+
             () => this.refreshLanguage()
         );
+    }
+
+
+    // ==================================================
+    // PUBLIC STATE
+    // ==================================================
+
+    get active() {
+
+        return this.controller.active;
+    }
+
+
+    get radius() {
+
+        return this.controller.radius;
     }
 
 
@@ -183,12 +209,10 @@ export class ToolPanel {
 
     buildGroups() {
 
-        for (const group of TOOL_GROUPS) {
+        for (const group of this.controller.groups) {
 
-            const tools = TOOLS.filter(
-
-                tool => tool.group === group.id
-            );
+            const tools =
+                this.controller.getToolsByGroup(group.id);
 
             if (!tools.length) continue;
 
@@ -264,6 +288,7 @@ export class ToolPanel {
         button.append(icon, name);
 
         button.title = getToolDescription(tool)
+
             || getToolName(tool);
 
         return button;
@@ -287,15 +312,15 @@ export class ToolPanel {
 
             () => {
 
-                this.radius =
-                    Number(this.range.value);
+                this.controller.setRadius(
 
-                this.output.textContent =
-                    `${this.radius}px`;
+                    Number(this.range.value)
+                );
             },
 
             options
         );
+
 
         this.collapseButton.addEventListener(
 
@@ -306,11 +331,12 @@ export class ToolPanel {
             options
         );
 
+
         this.groups.addEventListener(
 
             'click',
 
-            (event) => {
+            event => {
 
                 const button =
                     event.target.closest?.('[data-tool-id]');
@@ -321,22 +347,21 @@ export class ToolPanel {
                     getAppState() !== AppState.PLAYING
                 ) return;
 
-                const tool = TOOLS.find(
+                this.controller.selectById(
 
-                    item => item.id === button.dataset.toolId
+                    button.dataset.toolId
                 );
-
-                if (tool) this.select(tool);
             },
 
             options
         );
 
+
         window.addEventListener(
 
             'keydown',
 
-            (event) => {
+            event => {
 
                 if (
                     !this.canHandleShortcut(event)
@@ -376,6 +401,7 @@ export class ToolPanel {
             event.target instanceof HTMLElement &&
 
             event.target.closest(
+
                 'input, select, textarea, [contenteditable]'
             )
 
@@ -386,14 +412,86 @@ export class ToolPanel {
 
 
     // ==================================================
+    // CONTROLLER OBSERVER
+    // ==================================================
+
+    handleControllerChange(event) {
+
+        switch (event.type) {
+
+            case ToolChangeType.SELECTION:
+
+                this.syncSelection();
+
+                this.onSelect?.(event.current);
+
+                break;
+
+
+            case ToolChangeType.RADIUS:
+
+                this.syncRadius();
+
+                break;
+        }
+    }
+
+
+    syncSelection() {
+
+        const tool = this.active;
+
+        for (const [id, button] of this.buttons) {
+
+            const active =
+
+                Boolean(tool) &&
+
+                id === tool.id;
+
+            button.classList.toggle(
+
+                'active',
+
+                active
+            );
+
+            button.setAttribute(
+
+                'aria-pressed',
+
+                String(active)
+            );
+        }
+
+        this.refreshActiveTool();
+    }
+
+
+    syncRadius() {
+
+        this.range.value = this.radius;
+
+        this.output.textContent =
+
+            `${this.radius}px`;
+    }
+
+
+    // ==================================================
     // DEBUG CONTROLS
     // ==================================================
 
     addToggle(
+
         label,
+
         key,
+
         onChange,
+
         color = '#5cf2ff'
+
     ) {
 
         if (!this.viewGrid) {
@@ -437,7 +535,9 @@ export class ToolPanel {
         button.dataset.hover = 'on';
 
         button.setAttribute(
+
             'aria-pressed',
+
             'false'
         );
 
@@ -464,7 +564,9 @@ export class ToolPanel {
         button.append(icon, name);
 
         button.title =
+
             `${name.textContent} (${key.toUpperCase()})`;
+
 
         const set = value => {
 
@@ -496,10 +598,12 @@ export class ToolPanel {
             onChange(enabled);
         };
 
+
         const options = {
 
             signal: this.abortController.signal
         };
+
 
         button.addEventListener(
 
@@ -517,6 +621,7 @@ export class ToolPanel {
 
             options
         );
+
 
         window.addEventListener(
 
@@ -536,6 +641,7 @@ export class ToolPanel {
 
             options
         );
+
 
         this.debugButtons.push({
 
@@ -559,9 +665,11 @@ export class ToolPanel {
     refreshLanguage() {
 
         this.title.textContent =
+
             toolText('title').toUpperCase();
 
         this.collapseButton.title =
+
             toolText('collapse');
 
         this.collapseButton.setAttribute(
@@ -589,13 +697,16 @@ export class ToolPanel {
 
         ).textContent = toolText('toolHint');
 
+
         for (const [group, title] of this.groupTitles) {
 
             title.textContent =
+
                 getToolGroupName(group);
         }
 
-        for (const tool of TOOLS) {
+
+        for (const tool of this.controller.tools) {
 
             const button =
                 this.buttons.get(tool.id);
@@ -609,24 +720,32 @@ export class ToolPanel {
             ).textContent = getToolName(tool);
 
             button.title =
+
                 getToolDescription(tool)
+
                 || getToolName(tool);
         }
+
 
         if (this.viewTitle) {
 
             this.viewTitle.textContent =
+
                 toolText('view');
         }
+
 
         for (const item of this.debugButtons) {
 
             item.name.textContent =
+
                 getDebugLabel(item.label, item.key);
 
             item.button.title =
+
                 `${item.name.textContent} (${item.key.toUpperCase()})`;
         }
+
 
         this.refreshActiveTool();
 
@@ -648,6 +767,7 @@ export class ToolPanel {
         ) return;
 
         const collapsed =
+
             this.panel.classList.toggle('collapsed');
 
         this.collapseButton.textContent =
@@ -670,45 +790,25 @@ export class ToolPanel {
 
     select(tool) {
 
-        if (!tool) return;
-
-        this.active = tool;
-
-        for (const [id, button] of this.buttons) {
-
-            const active = id === tool.id;
-
-            button.classList.toggle(
-
-                'active',
-
-                active
-            );
-
-            button.setAttribute(
-
-                'aria-pressed',
-
-                String(active)
-            );
-        }
-
-        this.refreshActiveTool();
-
-        this.onSelect?.(tool);
+        return this.controller.select(tool);
     }
 
 
     refreshActiveTool() {
 
+        const tool = this.active;
+
         this.swatch.style.background =
-            this.active.color;
+
+            tool?.color ?? '#304751';
 
         this.activeName.textContent =
-            getToolName(this.active);
+
+            getToolName(tool);
 
         this.activeDescription.textContent =
-            getToolDescription(this.active);
+
+            getToolDescription(tool);
     }
 
 
@@ -718,29 +818,11 @@ export class ToolPanel {
             getAppState() !== AppState.PLAYING
         ) return;
 
-        const list = [...this.buttons.keys()]
+        const next =
 
-            .map(id => TOOLS.find(
-                tool => tool.id === id
-            ))
+            this.controller.cycle(step);
 
-            .filter(Boolean);
-
-        if (!list.length) return;
-
-        const index = list.findIndex(
-
-            tool => tool.id === this.active.id
-        );
-
-        const next = list[
-
-            (index + step + list.length)
-
-            % list.length
-        ];
-
-        this.select(next);
+        if (!next) return;
 
         this.buttons.get(next.id)?.scrollIntoView({
 
@@ -751,19 +833,13 @@ export class ToolPanel {
 
     changeRadius(delta) {
 
-        this.radius = Math.max(
-
-            8,
-
-            Math.min(96, this.radius + delta)
-        );
-
-        this.range.value = this.radius;
-
-        this.output.textContent =
-            `${this.radius}px`;
+        return this.controller.changeRadius(delta);
     }
 
+
+    // ==================================================
+    // TEMPERATURE PROBE
+    // ==================================================
 
     showProbe(result) {
 
@@ -772,12 +848,15 @@ export class ToolPanel {
         this.lastProbe = result;
 
         const name =
+
             getElementName(result.element);
 
         const temperature =
+
             Math.round(result.temp);
 
         const text =
+
             `${name} · ${temperature} °C`;
 
         if (this.probeValue.textContent !== text) {
@@ -795,15 +874,28 @@ export class ToolPanel {
 
         this.abortController.abort();
 
+        this.unsubscribeController?.();
+
+        this.unsubscribeController = null;
+
         this.unsubscribeLanguage?.();
 
         this.unsubscribeLanguage = null;
+
+        this.onSelect = null;
 
         this.buttons.clear();
 
         this.groupTitles.clear();
 
         this.debugButtons = [];
+
+        this.lastProbe = null;
+
+        if (this.ownsController) {
+
+            this.controller.destroy();
+        }
 
         this.panel.remove();
     }
