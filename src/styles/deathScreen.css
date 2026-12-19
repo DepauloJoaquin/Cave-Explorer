@@ -1,0 +1,349 @@
+/* ==================================================
+   CAVE EXPLORER - DEATH SCREEN
+   ================================================== */
+
+body .death-screen {
+    position: fixed;
+    inset: 0;
+
+    z-index: 40;
+
+    display: flex;
+    flex-direction: column;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: 20px;
+    padding: 24px;
+
+    background: radial-gradient(
+        ellipse at center,
+        #29191ee8 0%,
+        #101219f5 55%,
+        #080d15 100%
+    );
+
+    pointer-events: none;
+    user-select: none;
+
+    opacity: 0;
+
+    transition: opacity 350ms ease-out;
+}
+
+body .death-screen.visible {
+    opacity: 1;
+}
+
+
+/* ==================================================
+   BRAND
+   ================================================== */
+
+.death-screen::before {
+    content: '◆ CAVE EXPLORER';
+
+    display: block;
+
+    margin-bottom: 20px;
+
+    color: #91a5af;
+
+    font-size: 12px;
+    font-weight: 750;
+
+    letter-spacing: .24em;
+
+    text-align: center;
+}
+
+
+/* ==================================================
+   DEATH TITLE
+   ================================================== */
+
+body .death-title {
+    position: relative;
+
+    display: flex;
+    flex-direction: column;
+
+    align-items: center;
+
+    gap: 24px;
+
+    margin: 0;
+
+    color: #ed7777;
+
+    font-size: clamp(28px, 4vw, 60px);
+    font-weight: 850;
+
+    line-height: 1.2;
+
+    letter-spacing: .10em;
+
+    text-align: center;
+    text-transform: uppercase;
+
+    text-shadow: 0 0 28px #ed77771a;
+}
+
+
+/* Alert symbol */
+
+.death-title::before {
+    content: '×';
+
+    display: grid;
+    place-items: center;
+
+    width: 68px;
+    height: 68px;
+
+    background: #ed77770d;
+
+    border: 1px solid #ed777766;
+    border-radius: 50%;
+
+    color: #ed7777;
+
+    font-size: 44px;
+    font-weight: 400;
+
+    line-height: 1;
+    letter-spacing: 0;
+}
+
+
+/* Decorative separator */
+
+.death-title::after {
+    content: '';
+
+    width: 64px;
+    height: 2px;
+
+    margin-top: 2px;
+
+    background: #ed7777;
+
+    border-radius: 2px;
+
+    opacity: .65;
+}
+
+
+/* ==================================================
+   SESSION STATISTICS
+   ================================================== */
+
+body .death-kills {
+    order: 1;
+
+    min-width: 210px;
+
+    padding: 16px 24px;
+
+    background: #14222c;
+
+    border: 1px solid #304751;
+    border-radius: 6px;
+
+    color: #edf1ed;
+
+    font-size: 15px;
+    font-weight: 650;
+
+    font-variant-numeric: tabular-nums;
+
+    letter-spacing: .025em;
+
+    text-align: center;
+}
+
+.death-kills:empty {
+    display: none;
+}
+
+
+/* ==================================================
+   RESPAWN MESSAGE
+   ================================================== */
+
+body .death-sub {
+    order: 2;
+
+    margin-top: 12px;
+
+    color: #91a5af;
+
+    font-size: 11px;
+    font-weight: 600;
+
+    letter-spacing: .12em;
+
+    line-height: 1.5;
+
+    text-transform: uppercase;
+    text-align: center;
+}
+
+.death-dots {
+    display: inline-block;
+
+    min-width: 16px;
+
+    text-align: left;
+}
+
+
+/* ==================================================
+   LOADING INDICATOR
+   ================================================== */
+
+.death-screen::after {
+    content: '';
+
+    order: 3;
+
+    display: block;
+
+    width: min(220px, 70vw);
+    height: 3px;
+
+    border-radius: 3px;
+
+    background: linear-gradient(
+        90deg,
+        #304751 0%,
+        #ed7777 50%,
+        #304751 100%
+    );
+
+    background-size: 200% 100%;
+
+    opacity: .85;
+}
+
+.death-screen.visible::after {
+    animation:
+        death-loading 900ms linear infinite;
+}
+
+
+/* ==================================================
+   ENTRY ANIMATION
+   ================================================== */
+
+.death-screen.visible .death-title {
+    animation:
+        death-enter 350ms ease-out both;
+}
+
+.death-screen.visible .death-kills {
+    animation:
+        death-enter 350ms 80ms ease-out both;
+}
+
+.death-screen.visible .death-sub {
+    animation:
+        death-enter 350ms 120ms ease-out both;
+}
+
+@keyframes death-enter {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes death-loading {
+    from {
+        background-position: 200% 0;
+    }
+
+    to {
+        background-position: 0 0;
+    }
+}
+
+
+/* ==================================================
+   RESPONSIVE
+   ================================================== */
+
+@media (max-height: 550px) {
+
+    body .death-screen {
+        gap: 12px;
+    }
+
+    .death-screen::before {
+        margin-bottom: 4px;
+    }
+
+    body .death-title {
+        gap: 12px;
+
+        font-size: clamp(24px, 4vw, 38px);
+    }
+
+    .death-title::before {
+        width: 44px;
+        height: 44px;
+
+        font-size: 28px;
+    }
+
+    body .death-kills {
+        padding: 10px 18px;
+    }
+
+    body .death-sub {
+        margin-top: 4px;
+    }
+}
+
+@media (max-width: 480px) {
+
+    body .death-title {
+        font-size: 26px;
+
+        letter-spacing: .05em;
+    }
+
+    body .death-sub {
+        font-size: 10px;
+    }
+
+    body .death-kills {
+        font-size: 13px;
+    }
+}
+
+
+/* ==================================================
+   REDUCED MOTION
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    body .death-screen {
+        transition: none;
+    }
+
+    .death-screen.visible .death-title,
+    .death-screen.visible .death-kills,
+    .death-screen.visible .death-sub,
+    .death-screen.visible::after,
+    .death-dots::after {
+        animation: none;
+    }
+}

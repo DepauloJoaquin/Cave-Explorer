@@ -2,6 +2,8 @@
    CAVE EXPLORER - INVENTORY
    ================================================== */
 
+@import './deathScreen.css';
+
 :root {
     --inventory-bg: #0a121a;
     --inventory-surface: #14222c;
@@ -56,7 +58,6 @@
     flex-direction: column;
 
     width: min(1000px, 100%);
-
     height: min(760px, calc(100dvh - 48px));
 
     min-height: 0;
@@ -88,7 +89,7 @@
 
     gap: 20px;
 
-    padding: 22px 26px;
+    padding: 20px 26px;
 
     border-bottom: 1px solid var(--inventory-border);
 }
@@ -117,7 +118,6 @@
 
 .inventory-header-actions {
     display: flex;
-
     align-items: center;
 
     gap: 14px;
@@ -130,7 +130,6 @@
 
 .inventory-shortcuts {
     display: flex;
-
     align-items: center;
 
     gap: 5px;
@@ -219,17 +218,14 @@
 
     gap: 6px;
 
-    padding: 12px 26px;
+    padding: 10px 26px;
 
     overflow-x: auto;
 
     border-bottom: 1px solid var(--inventory-border);
 
     scrollbar-width: thin;
-
-    scrollbar-color:
-        var(--inventory-border)
-        transparent;
+    scrollbar-color: var(--inventory-border) transparent;
 }
 
 .inventory-category {
@@ -312,7 +308,7 @@
 
     min-height: 0;
 
-    padding: 20px 26px;
+    padding: 18px 26px;
 
     overflow: hidden;
 }
@@ -324,6 +320,7 @@
 
 .inventory-tools {
     min-width: 0;
+    min-height: 0;
 
     max-height: 100%;
 
@@ -332,10 +329,7 @@
     padding: 3px;
 
     scrollbar-width: thin;
-
-    scrollbar-color:
-        var(--inventory-border)
-        transparent;
+    scrollbar-color: var(--inventory-border) transparent;
 }
 
 .inventory-grid {
@@ -351,7 +345,7 @@
 
 
 /* ==================================================
-   TOOL CARDS
+   TOOL CARD
    ================================================== */
 
 .inventory-tool {
@@ -366,7 +360,6 @@
     gap: 9px;
 
     min-width: 0;
-
     min-height: 108px;
 
     padding: 18px 8px 10px;
@@ -490,10 +483,11 @@
     align-self: start;
 
     min-width: 0;
+    min-height: 0;
 
     max-height: 100%;
 
-    padding: 15px;
+    padding: 12px;
 
     overflow-y: auto;
 
@@ -503,11 +497,11 @@
     border-radius: 7px;
 
     scrollbar-width: thin;
-
-    scrollbar-color:
-        var(--inventory-border)
-        transparent;
+    scrollbar-color: var(--inventory-border) transparent;
 }
+
+
+/* Compact preview */
 
 .inventory-preview {
     position: relative;
@@ -517,7 +511,7 @@
 
     flex-shrink: 0;
 
-    min-height: 136px;
+    min-height: 104px;
 
     background:
         linear-gradient(
@@ -544,38 +538,38 @@
     display: grid;
     place-items: center;
 
-    width: 96px;
-    height: 96px;
+    width: 80px;
+    height: 80px;
 
     image-rendering: pixelated;
 
-    font-size: 36px;
+    font-size: 30px;
     font-weight: 800;
 }
 
 .inventory-tool-name {
-    margin: 16px 0 6px;
+    margin: 12px 0 5px;
 
     color: var(--inventory-text);
 
-    font-size: 19px;
+    font-size: 18px;
     font-weight: 750;
 
-    line-height: 1.35;
+    line-height: 1.3;
 
     overflow-wrap: anywhere;
 }
 
 .inventory-tool-description {
-    min-height: 42px;
+    min-height: 0;
 
-    margin: 0 0 12px;
+    margin: 0 0 10px;
 
     color: var(--inventory-muted);
 
     font-size: 12px;
 
-    line-height: 1.65;
+    line-height: 1.5;
 
     overflow-wrap: anywhere;
 }
@@ -592,11 +586,11 @@
 
     flex-shrink: 0;
 
-    gap: 8px;
+    gap: 7px;
 
-    margin-bottom: 14px;
+    margin-bottom: 10px;
 
-    padding: 8px 10px;
+    padding: 5px 8px;
 
     background: #9ad8d10a;
 
@@ -607,1229 +601,22 @@
 }
 
 .inventory-equipped-check {
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 750;
 }
 
 .inventory-equipped-keys {
     display: flex;
-
     flex-wrap: wrap;
 
     gap: 4px;
 }
 
 .inventory-equipped kbd {
-    color: var(--inventory-accent);
-}
-
-
-/* ==================================================
-   BRUSH CONTROL
-   ================================================== */
-
-.inventory-brush {
-    display: grid;
-
-    grid-template-columns:
-        minmax(0, 1fr)
-        auto;
-
-    align-items: center;
-
-    gap: 12px;
-
-    padding-top: 16px;
-
-    border-top: 1px solid var(--inventory-border);
-}
-
-.inventory-brush-label {
-    color: var(--inventory-muted);
-
-    font-size: 12px;
-    font-weight: 650;
-}
-
-.inventory-brush output {
-    color: var(--inventory-accent);
-
-    font-size: 15px;
-    font-weight: 750;
-
-    font-variant-numeric: tabular-nums;
-}
-
-.inventory-brush input {
-    --brush-progress: 18%;
-
-    grid-column: 1 / -1;
-
-    appearance: none;
-
-    width: 100%;
-    height: 6px;
-
-    margin: 6px 0;
-
-    border-radius: 10px;
-
-    background: linear-gradient(
-        to right,
-        var(--inventory-accent)
-            0 var(--brush-progress),
-        var(--inventory-border)
-            var(--brush-progress) 100%
-    );
-
-    cursor: pointer;
-}
-
-.inventory-brush input::-webkit-slider-thumb {
-    appearance: none;
-
-    width: 17px;
-    height: 17px;
-
-    border: 2px solid #d5f0eb;
-    border-radius: 50%;
-
-    background: var(--inventory-accent);
-}
-
-.inventory-brush input::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
-
-    border: 2px solid #d5f0eb;
-    border-radius: 50%;
-
-    background: var(--inventory-accent);
-}
-
-.inventory-brush-limits {
-    display: flex;
-
-    grid-column: 1 / -1;
-
-    justify-content: space-between;
-
-    color: var(--inventory-muted);
-
-    font-size: 10px;
-
-    font-variant-numeric: tabular-nums;
-}
-
-
-/* ==================================================
-   FOOTER
-   ================================================== */
-
-.inventory-footer {
-    flex-shrink: 0;
-
-    padding: 16px 26px 20px;
-
-    border-top: 1px solid var(--inventory-border);
-}
-
-.inventory-footer-header {
-    display: flex;
-
-    align-items: center;
-    justify-content: space-between;
-
-    gap: 10px;
-
-    margin-bottom: 10px;
-}
-
-.inventory-slots-title {
-    margin: 0;
-
-    color: var(--inventory-muted);
-
-    font-size: 11px;
-    font-weight: 700;
-
-    text-transform: uppercase;
-
-    letter-spacing: .13em;
-}
-
-
-/* ==================================================
-   QUICK SLOTS
-   ================================================== */
-
-.inventory-slots {
-    display: grid;
-
-    grid-template-columns:
-        repeat(10, minmax(0, 1fr));
-
-    gap: 6px;
-}
-
-.inventory-slot {
-    position: relative;
-
-    display: flex;
-    flex-direction: column;
-
-    align-items: center;
-    justify-content: center;
-
-    gap: 5px;
-
-    min-width: 0;
-
-    min-height: 76px;
-
-    padding: 18px 4px 7px;
-
-    background: var(--inventory-surface);
-
-    border: 1px solid var(--inventory-border);
-    border-radius: 5px;
-
-    color: var(--inventory-muted);
-
-    font: inherit;
-
-    cursor: pointer;
-
-    transition:
-        background 120ms,
-        border-color 120ms,
-        transform 120ms;
-}
-
-.inventory-slot:hover {
-    background: var(--inventory-surface-hover);
-
-    border-color: var(--inventory-accent);
-
-    transform: translateY(-2px);
-}
-
-.inventory-slot.active {
-    background: color-mix(
-        in srgb,
-        var(--slot-color) 12%,
-        var(--inventory-surface)
-    );
-
-    border-color: var(--slot-color);
-
-    color: var(--inventory-text);
-}
-
-.inventory-slot.assigned {
-    animation:
-        inventory-slot-assigned 350ms ease-out;
-}
-
-.inventory-slot-key {
-    position: absolute;
-
-    top: 5px;
-    left: 7px;
-
-    color: var(--inventory-muted);
-
-    font-size: 10px;
-    font-weight: 700;
-
-    font-variant-numeric: tabular-nums;
-}
-
-.inventory-slot-icon {
-    display: grid;
-    place-items: center;
-
-    flex-shrink: 0;
-
-    width: 32px;
-    height: 32px;
-
-    image-rendering: pixelated;
-
-    font-size: 16px;
-    font-weight: 800;
-}
-
-.inventory-slot-name {
-    display: block;
-
-    width: 100%;
-
-    overflow: hidden;
-
-    color: inherit;
-
-    font-size: 10px;
-
-    text-align: center;
-    text-overflow: ellipsis;
-
-    white-space: nowrap;
-}
-
-
-/* ==================================================
-   ASSIGNMENT FEEDBACK
-   ================================================== */
-
-.inventory-hint {
-    min-height: 20px;
-
-    margin: 14px 0 0;
-
-    color: var(--inventory-muted);
-
-    font-size: 11px;
-
-    line-height: 1.5;
-
-    text-align: center;
-
-    overflow-wrap: anywhere;
-}
-
-.inventory-hint.success {
-    color: var(--inventory-accent);
-
-    font-weight: 700;
-}
-
-
-/* ==================================================
-   ACCESSIBILITY
-   ================================================== */
-
-.inventory-close:focus-visible,
-.inventory-category:focus-visible,
-.inventory-tool:focus-visible,
-.inventory-slot:focus-visible,
-.inventory-brush input:focus-visible {
-    outline: 2px solid var(--inventory-accent);
-
-    outline-offset: 2px;
-}
-
-
-/* ==================================================
-   ANIMATIONS
-   ================================================== */
-
-@keyframes inventory-fade-in {
-    from {
-        opacity: 0;
-    }
-
-    to {
-        opacity: 1;
-    }
-}
-
-@keyframes inventory-panel-in {
-    from {
-        opacity: 0;
-
-        transform: translateY(8px) scale(.985);
-    }
-
-    to {
-        opacity: 1;
-
-        transform: none;
-    }
-}
-
-@keyframes inventory-slot-assigned {
-    0% {
-        transform: scale(.94);
-
-        box-shadow: inset 0 0 0 2px
-            var(--inventory-accent);
-    }
-
-    45% {
-        transform: scale(1.06);
-
-        box-shadow: inset 0 0 14px #9ad8d155;
-    }
-
-    100% {
-        transform: scale(1);
-
-        box-shadow: none;
-    }
-}
-
-
-/* ==================================================
-   RESPONSIVE
-   ================================================== */
-
-@media (max-width: 850px) {
-
-    .inventory-content {
-        grid-template-columns:
-            minmax(0, 1fr)
-            minmax(0, 220px);
-
-        gap: 14px;
-    }
-
-    .inventory-grid {
-        grid-template-columns:
-            repeat(3, minmax(0, 1fr));
-    }
-
-    .inventory-tool {
-        min-height: 96px;
-    }
-
-    .inventory-tool-icon {
-        width: 32px;
-        height: 32px;
-    }
-
-    .inventory-preview-icon {
-        width: 80px;
-        height: 80px;
-    }
-}
-
-
-@media (max-width: 650px) {
-
-    .inventory-overlay {
-        padding: 12px;
-    }
-
-    .inventory-panel {
-        height: calc(100dvh - 24px);
-    }
-
-    .inventory-header {
-        padding: 14px 16px;
-    }
-
-    .inventory-header h2 {
-        font-size: 22px;
-    }
-
-    .inventory-header-actions {
-        gap: 8px;
-    }
-
-    .inventory-categories {
-        padding: 10px 16px;
-    }
-
-    .inventory-content {
-        grid-template-columns: minmax(0, 1fr);
-
-        gap: 12px;
-
-        padding: 12px 16px;
-
-        overflow-y: auto;
-    }
-
-    .inventory-tools {
-        max-height: none;
-
-        overflow: visible;
-    }
-
-    .inventory-details {
-        max-height: none;
-
-        overflow: visible;
-    }
-
-    .inventory-grid {
-        grid-template-columns:
-            repeat(3, minmax(0, 1fr));
-
-        gap: 7px;
-    }
-
-    .inventory-tool {
-        min-height: 88px;
-
-        padding: 18px 6px 8px;
-    }
-
-    .inventory-preview {
-        min-height: 96px;
-    }
-
-    .inventory-preview-icon {
-        width: 64px;
-        height: 64px;
-    }
-
-    .inventory-tool-description {
-        min-height: 0;
-    }
-
-    .inventory-footer {
-        padding: 12px 16px;
-    }
-
-    .inventory-slots {
-        grid-template-columns:
-            repeat(5, minmax(0, 1fr));
-    }
-
-    .inventory-slot {
-        min-height: 54px;
-    }
-
-    .inventory-slot-icon {
-        width: 24px;
-        height: 24px;
-    }
-
-    .inventory-hint {
-        font-size: 10px;
-    }
-}
-
-
-@media (max-height: 720px) and (min-width: 651px) {
-
-    .inventory-header {
-        padding-top: 12px;
-        padding-bottom: 12px;
-    }
-
-    .inventory-content {
-        padding-top: 12px;
-        padding-bottom: 12px;
-    }
-
-    .inventory-tool {
-        min-height: 86px;
-    }
-
-    .inventory-tool-icon {
-        width: 32px;
-        height: 32px;
-    }
-
-    .inventory-preview {
-        min-height: 100px;
-    }
-
-    .inventory-preview-icon {
-        width: 64px;
-        height: 64px;
-    }
-
-    .inventory-footer {
-        padding-top: 10px;
-        padding-bottom: 12px;
-    }
-
-    .inventory-slot {
-        min-height: 64px;
-    }
-}
-
-
-@media (max-height: 480px) {
-
-    .inventory-overlay {
-        padding: 8px;
-    }
-
-    .inventory-panel {
-        height: calc(100dvh - 16px);
-
-        overflow-y: auto;
-    }
-
-    .inventory-content {
-        flex: 0 0 auto;
-
-        min-height: 240px;
-
-        overflow: visible;
-    }
-
-    .inventory-tools,
-    .inventory-details {
-        max-height: none;
-
-        overflow: visible;
-    }
-}
-
-
-/* ==================================================
-   REDUCED MOTION
-   ================================================== */
-
-@media (prefers-reduced-motion: reduce) {
-
-    .inventory-overlay,
-    .inventory-panel,
-    .inventory-category,
-    .inventory-tool,
-    .inventory-slot,
-    .inventory-slot.assigned,
-    .inventory-close {
-
-        animation: none;
-
-        transition: none;
-    }
-
-    .inventory-tool:hover,
-    .inventory-slot:hover {
-
-        transform: none;
-    }
-}
-
-
-/* ==================================================
-   CINEMATIC MODE
-   ================================================== */
-
-body.cinematic-mode .inventory-overlay {
-    visibility: hidden !important;
-
-    pointer-events: none !important;
-}/* ==================================================
-   CAVE EXPLORER - INVENTORY
-   ================================================== */
-
-:root {
-    --inventory-bg: #0a121a;
-    --inventory-surface: #14222c;
-    --inventory-surface-hover: #20343d;
-
-    --inventory-border: #304751;
-
-    --inventory-text: #edf1ed;
-    --inventory-muted: #91a5af;
-    --inventory-accent: #9ad8d1;
-
-    --inventory-radius: 10px;
-}
-
-
-/* ==================================================
-   OVERLAY
-   ================================================== */
-
-.inventory-overlay {
-    position: fixed;
-    inset: 0;
-
-    z-index: 55;
-
-    display: grid;
-    place-items: center;
-
-    padding: 24px;
-
-    background: rgba(3, 7, 12, .78);
-
-    color: var(--inventory-text);
-
-    user-select: none;
-
-    animation: inventory-fade-in 160ms ease-out;
-}
-
-.inventory-overlay[hidden],
-.inventory-overlay [hidden] {
-    display: none !important;
-}
-
-
-/* ==================================================
-   MAIN PANEL
-   ================================================== */
-
-.inventory-panel {
-    display: flex;
-    flex-direction: column;
-
-    width: min(1000px, 100%);
-
-    height: min(760px, calc(100dvh - 48px));
-
-    min-height: 0;
-
-    overflow: hidden;
-
-    background: var(--inventory-bg);
-
-    border: 1px solid var(--inventory-border);
-    border-radius: var(--inventory-radius);
-
-    box-shadow: 0 24px 80px #0009;
-
-    animation: inventory-panel-in 180ms ease-out;
-}
-
-
-/* ==================================================
-   HEADER
-   ================================================== */
-
-.inventory-header {
-    display: flex;
-
-    align-items: center;
-    justify-content: space-between;
-
-    flex-shrink: 0;
-
-    gap: 20px;
-
-    padding: 22px 26px;
-
-    border-bottom: 1px solid var(--inventory-border);
-}
-
-.inventory-brand {
-    display: block;
-
-    color: var(--inventory-accent);
-
-    font-size: 10px;
-    font-weight: 700;
-
-    letter-spacing: .18em;
-}
-
-.inventory-header h2 {
-    margin: 8px 0 0;
-
-    font-size: 28px;
-    font-weight: 750;
-
-    letter-spacing: .025em;
-
-    line-height: 1.2;
-}
-
-.inventory-header-actions {
-    display: flex;
-
-    align-items: center;
-
-    gap: 14px;
-}
-
-
-/* ==================================================
-   KEYBOARD SHORTCUTS
-   ================================================== */
-
-.inventory-shortcuts {
-    display: flex;
-
-    align-items: center;
-
-    gap: 5px;
-
-    color: var(--inventory-muted);
-
-    font-size: 10px;
-}
-
-.inventory-shortcuts kbd,
-.inventory-equipped kbd {
-    display: inline-flex;
-
-    align-items: center;
-    justify-content: center;
-
-    min-width: 23px;
-    min-height: 22px;
-
-    padding: 3px 6px;
-
-    background: var(--inventory-surface);
-
-    border: 1px solid var(--inventory-border);
-    border-bottom-width: 2px;
-    border-radius: 4px;
-
-    color: var(--inventory-muted);
-
-    font: inherit;
-    font-size: 10px;
-    font-weight: 700;
-}
-
-
-/* ==================================================
-   CLOSE BUTTON
-   ================================================== */
-
-.inventory-close {
-    display: grid;
-    place-items: center;
-
-    flex-shrink: 0;
-
-    width: 36px;
-    height: 36px;
-
-    padding: 0;
-
-    background: var(--inventory-surface);
-
-    border: 1px solid var(--inventory-border);
-    border-radius: 6px;
-
-    color: var(--inventory-muted);
-
-    font: inherit;
-    font-size: 14px;
-
-    cursor: pointer;
-
-    transition:
-        color 120ms,
-        background 120ms,
-        border-color 120ms;
-}
-
-.inventory-close:hover {
-    background: var(--inventory-surface-hover);
-
-    border-color: var(--inventory-accent);
-
-    color: var(--inventory-text);
-}
-
-
-/* ==================================================
-   CATEGORIES
-   ================================================== */
-
-.inventory-categories {
-    display: flex;
-
-    flex-shrink: 0;
-
-    gap: 6px;
-
-    padding: 12px 26px;
-
-    overflow-x: auto;
-
-    border-bottom: 1px solid var(--inventory-border);
-
-    scrollbar-width: thin;
-
-    scrollbar-color:
-        var(--inventory-border)
-        transparent;
-}
-
-.inventory-category {
-    position: relative;
-
-    flex: 1 0 auto;
-
-    min-height: 40px;
-
-    padding: 10px 14px;
-
-    background: transparent;
-
-    border: 1px solid transparent;
-    border-radius: 5px;
-
-    color: var(--inventory-muted);
-
-    font: inherit;
-    font-size: 12px;
-    font-weight: 650;
-
-    white-space: nowrap;
-
-    cursor: pointer;
-
-    transition:
-        background 120ms,
-        color 120ms,
-        border-color 120ms;
-}
-
-.inventory-category:hover {
-    background: var(--inventory-surface);
-
-    color: var(--inventory-text);
-}
-
-.inventory-category.active {
-    background: var(--inventory-surface);
-
-    border-color: var(--inventory-border);
-
-    color: var(--inventory-accent);
-}
-
-.inventory-category.active::after {
-    position: absolute;
-
-    right: 14px;
-    bottom: -1px;
-    left: 14px;
-
-    height: 2px;
-
-    border-radius: 2px;
-
-    background: var(--inventory-accent);
-
-    content: '';
-}
-
-
-/* ==================================================
-   CONTENT
-   ================================================== */
-
-.inventory-content {
-    display: grid;
-
-    grid-template-columns:
-        minmax(0, 1fr)
-        minmax(0, 260px);
-
-    flex: 1 1 auto;
-
-    align-items: start;
-
-    gap: 18px;
-
-    min-height: 0;
-
-    padding: 20px 26px;
-
-    overflow: hidden;
-}
-
-
-/* ==================================================
-   TOOL GRID
-   ================================================== */
-
-.inventory-tools {
-    min-width: 0;
-
-    max-height: 100%;
-
-    overflow-y: auto;
-
-    padding: 3px;
-
-    scrollbar-width: thin;
-
-    scrollbar-color:
-        var(--inventory-border)
-        transparent;
-}
-
-.inventory-grid {
-    display: grid;
-
-    grid-template-columns:
-        repeat(4, minmax(0, 1fr));
-
-    align-content: start;
-
-    gap: 10px;
-}
-
-
-/* ==================================================
-   TOOL CARDS
-   ================================================== */
-
-.inventory-tool {
-    position: relative;
-
-    display: flex;
-    flex-direction: column;
-
-    align-items: center;
-    justify-content: center;
-
-    gap: 9px;
-
-    min-width: 0;
-
-    min-height: 108px;
-
-    padding: 18px 8px 10px;
-
-    background: var(--inventory-surface);
-
-    border: 1px solid var(--inventory-border);
-    border-radius: 7px;
-
-    color: var(--inventory-text);
-
-    font: inherit;
-
-    cursor: pointer;
-
-    transition:
-        background 140ms,
-        border-color 140ms,
-        transform 140ms;
-}
-
-.inventory-tool:hover {
-    background: var(--inventory-surface-hover);
-
-    border-color: var(--tool-color);
-
-    transform: translateY(-2px);
-}
-
-.inventory-tool.active {
-    background: color-mix(
-        in srgb,
-        var(--tool-color) 12%,
-        var(--inventory-surface)
-    );
-
-    border-color: var(--tool-color);
-
-    box-shadow:
-        inset 0 -3px 0 var(--tool-color);
-}
-
-
-/* ==================================================
-   EQUIPPED INDICATOR
-   ================================================== */
-
-.inventory-tool-equipped {
-    position: absolute;
-
-    top: 6px;
-    right: 6px;
-
-    max-width: calc(100% - 12px);
+    min-height: 18px;
 
     padding: 2px 5px;
 
-    background: #0a121a;
-
-    border: 1px solid var(--inventory-border);
-    border-radius: 4px;
-
-    color: var(--inventory-accent);
-
-    font-size: 9px;
-    font-weight: 750;
-
-    font-variant-numeric: tabular-nums;
-
-    overflow-wrap: anywhere;
-}
-
-
-/* ==================================================
-   TOOL ICONS
-   ================================================== */
-
-.inventory-tool-icon {
-    display: grid;
-    place-items: center;
-
-    flex-shrink: 0;
-
-    width: 48px;
-    height: 48px;
-
-    image-rendering: pixelated;
-
-    color: var(--tool-color);
-
-    font-size: 20px;
-    font-weight: 800;
-}
-
-.inventory-tool-label {
-    max-width: 100%;
-
-    color: var(--inventory-text);
-
-    font-size: 11px;
-    font-weight: 550;
-
-    line-height: 1.4;
-
-    text-align: center;
-
-    white-space: normal;
-
-    overflow-wrap: anywhere;
-}
-
-
-/* ==================================================
-   TOOL DETAILS
-   ================================================== */
-
-.inventory-details {
-    display: flex;
-    flex-direction: column;
-
-    align-self: start;
-
-    min-width: 0;
-
-    max-height: 100%;
-
-    padding: 15px;
-
-    overflow-y: auto;
-
-    background: var(--inventory-surface);
-
-    border: 1px solid var(--inventory-border);
-    border-radius: 7px;
-
-    scrollbar-width: thin;
-
-    scrollbar-color:
-        var(--inventory-border)
-        transparent;
-}
-
-.inventory-preview {
-    position: relative;
-
-    display: grid;
-    place-items: center;
-
-    flex-shrink: 0;
-
-    min-height: 136px;
-
-    background:
-        linear-gradient(
-            #30475122 1px,
-            transparent 1px
-        ),
-        linear-gradient(
-            90deg,
-            #30475122 1px,
-            transparent 1px
-        ),
-        #0a121a;
-
-    background-size:
-        16px 16px,
-        16px 16px,
-        auto;
-
-    border: 1px solid var(--inventory-border);
-    border-radius: 5px;
-}
-
-.inventory-preview-icon {
-    display: grid;
-    place-items: center;
-
-    width: 96px;
-    height: 96px;
-
-    image-rendering: pixelated;
-
-    font-size: 36px;
-    font-weight: 800;
-}
-
-.inventory-tool-name {
-    margin: 16px 0 6px;
-
-    color: var(--inventory-text);
-
-    font-size: 19px;
-    font-weight: 750;
-
-    line-height: 1.35;
-
-    overflow-wrap: anywhere;
-}
-
-.inventory-tool-description {
-    min-height: 42px;
-
-    margin: 0 0 12px;
-
-    color: var(--inventory-muted);
-
-    font-size: 12px;
-
-    line-height: 1.65;
-
-    overflow-wrap: anywhere;
-}
-
-
-/* ==================================================
-   EQUIPPED DETAILS
-   ================================================== */
-
-.inventory-equipped {
-    display: flex;
-
-    align-items: center;
-
-    flex-shrink: 0;
-
-    gap: 8px;
-
-    margin-bottom: 14px;
-
-    padding: 8px 10px;
-
-    background: #9ad8d10a;
-
-    border: 1px solid #9ad8d133;
-    border-radius: 5px;
-
-    color: var(--inventory-accent);
-}
-
-.inventory-equipped-check {
-    font-size: 15px;
-    font-weight: 750;
-}
-
-.inventory-equipped-keys {
-    display: flex;
-
-    flex-wrap: wrap;
-
-    gap: 4px;
-}
-
-.inventory-equipped kbd {
     color: var(--inventory-accent);
 }
 
@@ -1845,11 +632,13 @@ body.cinematic-mode .inventory-overlay {
         minmax(0, 1fr)
         auto;
 
+    flex-shrink: 0;
+
     align-items: center;
 
-    gap: 12px;
+    gap: 8px;
 
-    padding-top: 16px;
+    padding-top: 12px;
 
     border-top: 1px solid var(--inventory-border);
 }
@@ -1939,7 +728,7 @@ body.cinematic-mode .inventory-overlay {
 .inventory-footer {
     flex-shrink: 0;
 
-    padding: 16px 26px 20px;
+    padding: 14px 26px 18px;
 
     border-top: 1px solid var(--inventory-border);
 }
@@ -1994,7 +783,6 @@ body.cinematic-mode .inventory-overlay {
     gap: 5px;
 
     min-width: 0;
-
     min-height: 76px;
 
     padding: 18px 4px 7px;
@@ -2095,7 +883,7 @@ body.cinematic-mode .inventory-overlay {
 .inventory-hint {
     min-height: 20px;
 
-    margin: 14px 0 0;
+    margin: 12px 0 0;
 
     color: var(--inventory-muted);
 
@@ -2209,8 +997,8 @@ body.cinematic-mode .inventory-overlay {
     }
 
     .inventory-preview-icon {
-        width: 80px;
-        height: 80px;
+        width: 64px;
+        height: 64px;
     }
 }
 
@@ -2251,12 +1039,7 @@ body.cinematic-mode .inventory-overlay {
         overflow-y: auto;
     }
 
-    .inventory-tools {
-        max-height: none;
-
-        overflow: visible;
-    }
-
+    .inventory-tools,
     .inventory-details {
         max-height: none;
 
@@ -2277,16 +1060,12 @@ body.cinematic-mode .inventory-overlay {
     }
 
     .inventory-preview {
-        min-height: 96px;
+        min-height: 88px;
     }
 
     .inventory-preview-icon {
         width: 64px;
         height: 64px;
-    }
-
-    .inventory-tool-description {
-        min-height: 0;
     }
 
     .inventory-footer {
@@ -2335,12 +1114,26 @@ body.cinematic-mode .inventory-overlay {
     }
 
     .inventory-preview {
-        min-height: 100px;
+        min-height: 76px;
     }
 
     .inventory-preview-icon {
         width: 64px;
         height: 64px;
+    }
+
+    .inventory-details {
+        padding: 10px;
+    }
+
+    .inventory-tool-name {
+        margin-top: 8px;
+
+        font-size: 16px;
+    }
+
+    .inventory-tool-description {
+        font-size: 11px;
     }
 
     .inventory-footer {
@@ -2396,15 +1189,12 @@ body.cinematic-mode .inventory-overlay {
     .inventory-slot,
     .inventory-slot.assigned,
     .inventory-close {
-
         animation: none;
-
         transition: none;
     }
 
     .inventory-tool:hover,
     .inventory-slot:hover {
-
         transform: none;
     }
 }
