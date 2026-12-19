@@ -1,5 +1,9 @@
 import { TOOLS } from '../tools/tools.js';
 
+import {
+    ToolChangeType
+} from '../tools/ToolController.js';
+
 import { sound } from '../audio/sound.js';
 
 import {
@@ -17,6 +21,10 @@ import {
     getShortToolName
 } from '../i18n/toolLocalization.js';
 
+
+// ==================================================
+// CONSTANTS
+// ==================================================
 
 const DEFAULT_SLOTS = [
 
@@ -44,15 +52,26 @@ const KEYS = [
 const STORAGE_KEY = 'cave-explorer-hotbar';
 
 
+// ==================================================
+// HOTBAR
+// ==================================================
+
 export class Hotbar {
 
-    constructor(root, toolPanel) {
+    constructor(root, toolController) {
 
-        this.toolPanel = toolPanel;
+        // Compatibilidad temporal con ToolPanel.
+        this.controller =
+
+            toolController.controller
+
+            ?? toolController;
 
         this.slots = this.load();
 
         this.buttons = [];
+
+        this.listeners = new Set();
 
         this.abortController = new AbortController();
 
@@ -62,9 +81,17 @@ export class Hotbar {
 
         this.render();
 
-        this.unsubscribeLanguage = onLanguageChange(
-            () => this.refreshLanguage()
-        );
+        this.unsubscribeController =
+            this.controller.subscribe(
+
+                event => this.handleControllerChange(event)
+            );
+
+        this.unsubscribeLanguage =
+            onLanguageChange(
+
+                () => this.refreshLanguage()
+            );
     }
 
 
@@ -117,49 +144,37 @@ export class Hotbar {
             signal: this.abortController.signal
         };
 
+
         window.addEventListener(
 
             'keydown',
 
-            (event) => {
+            event => {
 
-                if (
-                    getAppState() !== AppState.PLAYING
-                ) return;
+                if (!this.canHandleShortcut(event)) {
 
-                if (
-                    event.target instanceof HTMLElement &&
-                    event.target.closest(
-                        'input, select, textarea, [contenteditable]'
-                    )
-                ) return;
+                    return;
+                }
 
                 const match =
+
                     /^Digit(\d)$/.exec(event.code);
 
-                if (
+                if (!match) return;
 
-                    !match ||
+                const index =
 
-                    event.repeat ||
-
-                    event.ctrlKey ||
-
-                    event.altKey ||
-
-                    event.metaKey
-
-                ) return;
-
-                const index = KEYS.indexOf(match[1]);
+                    KEYS.indexOf(match[1]);
 
                 if (index < 0) return;
 
                 if (event.shiftKey) {
 
                     this.assign(
+
                         index,
-                        this.toolPanel.active
+
+                        this.controller.active
                     );
 
                 } else {
@@ -178,20 +193,72 @@ export class Hotbar {
 
             'click',
 
-            (event) => {
+            event => {
 
                 const button =
-                    event.target.closest?.('.hotbar-slot');
+
+                    event.target.closest?.(
+                        '.hotbar-slot'
+                    );
 
                 if (!button) return;
 
                 this.use(
+
                     Number(button.dataset.index)
                 );
             },
 
             options
         );
+    }
+
+
+    canHandleShortcut(event) {
+
+        if (
+            getAppState() !== AppState.PLAYING
+        ) return false;
+
+        if (
+
+            event.repeat ||
+
+            event.ctrlKey ||
+
+            event.altKey ||
+
+            event.metaKey
+
+        ) return false;
+
+        if (
+
+            event.target instanceof HTMLElement &&
+
+            event.target.closest(
+
+                'input, select, textarea, [contenteditable]'
+            )
+
+        ) return false;
+
+        return true;
+    }
+
+
+    // ==================================================
+    // CONTROLLER OBSERVER
+    // ==================================================
+
+    handleControllerChange(event) {
+
+        if (
+            event.type === ToolChangeType.SELECTION
+        ) {
+
+            this.sync(event.current);
+        }
     }
 
 
@@ -206,6 +273,7 @@ export class Hotbar {
         try {
 
             saved = JSON.parse(
+
                 localStorage.getItem(STORAGE_KEY)
             );
 
@@ -223,10 +291,12 @@ export class Hotbar {
                 : null;
 
             return TOOLS.find(
+
                 tool => tool.id === savedId
             )
 
             ?? TOOLS.find(
+
                 tool => tool.id === id
             )
 
@@ -244,7 +314,9 @@ export class Hotbar {
                 STORAGE_KEY,
 
                 JSON.stringify(
+
                     this.slots.map(
+
                         tool => tool?.id ?? null
                     )
                 )
@@ -254,6 +326,37 @@ export class Hotbar {
 
             // Storage unavailable.
         }
+    }
+
+
+    // ==================================================
+    // SLOT QUERIES
+    // ==================================================
+
+    getSlot(index) {
+
+        if (!this.isValidIndex(index)) {
+
+            return null;
+        }
+
+        return this.slots[index] ?? null;
+    }
+
+
+    getSlots() {
+
+        return [...this.slots];
+    }
+
+
+    isValidIndex(index) {
+
+        return Number.isInteger(index)
+
+            && index >= 0
+
+            && index < this.slots.length;
     }
 
 
@@ -300,11 +403,15 @@ export class Hotbar {
             `;
 
             button.querySelector(
+
                 '.hotbar-key'
+
             ).textContent = KEYS[index];
 
             button.querySelector(
+
                 '.hotbar-icon'
+
             ).textContent = tool?.icon ?? '';
 
             this.slotsEl.appendChild(button);
@@ -314,7 +421,38 @@ export class Hotbar {
 
         this.refreshLanguage();
 
-        this.sync(this.toolPanel.active);
+        this.sync(this.controller.active);
+    }
+
+
+    // ==================================================
+    // SLOT RENDERING
+    // ==================================================
+
+    renderSlot(index) {
+
+        const button = this.buttons[index];
+
+        if (!button) return;
+
+        const tool = this.slots[index];
+
+        button.style.setProperty(
+
+            '--slot-color',
+
+            tool?.color ?? '#304751'
+        );
+
+        button.querySelector(
+
+            '.hotbar-icon'
+
+        ).textContent = tool?.icon ?? '';
+
+        this.refreshSlotLanguage(index);
+
+        this.syncSlot(index);
     }
 
 
@@ -325,32 +463,48 @@ export class Hotbar {
     refreshLanguage() {
 
         this.hint.textContent =
+
             toolText('hotbarHint');
 
         this.buttons.forEach((button, index) => {
 
-            const tool = this.slots[index];
-
-            const name = getToolName(tool);
-
-            button.querySelector(
-                '.hotbar-name'
-            ).textContent = getShortToolName(tool);
-
-            button.title = tool
-
-                ? `${name} (${toolText('key')} ${KEYS[index]})`
-
-                : `${toolText('empty')} (Shift + ${KEYS[index]} ${toolText('assign')})`;
-
-            button.setAttribute(
-                'aria-label',
-                button.title
-            );
+            this.refreshSlotLanguage(index);
         });
 
         this.activeName.textContent =
-            getToolName(this.toolPanel.active);
+
+            getToolName(this.controller.active);
+    }
+
+
+    refreshSlotLanguage(index) {
+
+        const button = this.buttons[index];
+
+        if (!button) return;
+
+        const tool = this.slots[index];
+
+        const name = getToolName(tool);
+
+        button.querySelector(
+
+            '.hotbar-name'
+
+        ).textContent = getShortToolName(tool);
+
+        button.title = tool
+
+            ? `${name} (${toolText('key')} ${KEYS[index]})`
+
+            : `${toolText('empty')} (Shift + ${KEYS[index]} ${toolText('assign')})`;
+
+        button.setAttribute(
+
+            'aria-label',
+
+            button.title
+        );
     }
 
 
@@ -362,15 +516,26 @@ export class Hotbar {
 
         if (
             getAppState() !== AppState.PLAYING
-        ) return;
+        ) return false;
+
+        if (!this.isValidIndex(index)) {
+
+            return false;
+        }
 
         const tool = this.slots[index];
 
-        if (!tool) return;
+        if (!tool) return false;
 
-        this.toolPanel.select(tool);
+        const selected =
+
+            this.controller.select(tool);
+
+        if (!selected) return false;
 
         this.pulse(index);
+
+        return true;
     }
 
 
@@ -378,15 +543,34 @@ export class Hotbar {
 
         if (
             getAppState() !== AppState.PLAYING
-        ) return;
+        ) return false;
 
-        if (!tool || !this.buttons[index]) return;
+        return this.setSlot(index, tool);
+    }
 
-        this.slots[index] = tool;
+
+    setSlot(index, tool) {
+
+        if (!this.isValidIndex(index)) {
+
+            return false;
+        }
+
+        if (!tool) return false;
+
+        const registeredTool =
+
+            this.controller.getToolById(tool.id);
+
+        if (!registeredTool) return false;
+
+        const previous = this.slots[index];
+
+        this.slots[index] = registeredTool;
 
         this.save();
 
-        this.render();
+        this.renderSlot(index);
 
         this.pulse(index);
 
@@ -394,8 +578,25 @@ export class Hotbar {
 
             pitch: 0.9 + index * 0.025
         });
+
+        this.notify({
+
+            type: 'slot-changed',
+
+            index,
+
+            current: registeredTool,
+
+            previous
+        });
+
+        return true;
     }
 
+
+    // ==================================================
+    // VISUAL FEEDBACK
+    // ==================================================
 
     pulse(index) {
 
@@ -411,29 +612,84 @@ export class Hotbar {
     }
 
 
-    sync(tool) {
+    sync(tool = this.controller.active) {
 
-        this.activeName.textContent =
-            getToolName(tool);
+        const name = getToolName(tool);
+
+        if (
+            this.activeName.textContent !== name
+        ) {
+
+            this.activeName.textContent = name;
+        }
 
         this.buttons.forEach((button, index) => {
 
-            const active =
-
-                Boolean(tool) &&
-
-                this.slots[index]?.id === tool.id;
-
-            button.classList.toggle(
-                'active',
-                active
-            );
-
-            button.setAttribute(
-                'aria-pressed',
-                String(active)
-            );
+            this.syncSlot(index, tool);
         });
+    }
+
+
+    syncSlot(
+        index,
+        tool = this.controller.active
+    ) {
+
+        const button = this.buttons[index];
+
+        if (!button) return;
+
+        const active =
+
+            Boolean(tool) &&
+
+            this.slots[index]?.id === tool.id;
+
+        button.classList.toggle(
+
+            'active',
+
+            active
+        );
+
+        button.setAttribute(
+
+            'aria-pressed',
+
+            String(active)
+        );
+    }
+
+
+    // ==================================================
+    // OBSERVER
+    // ==================================================
+
+    subscribe(listener) {
+
+        if (typeof listener !== 'function') {
+
+            throw new TypeError(
+
+                'Hotbar listener must be a function.'
+            );
+        }
+
+        this.listeners.add(listener);
+
+        return () => {
+
+            this.listeners.delete(listener);
+        };
+    }
+
+
+    notify(event) {
+
+        for (const listener of this.listeners) {
+
+            listener(event);
+        }
     }
 
 
@@ -445,12 +701,18 @@ export class Hotbar {
 
         this.abortController.abort();
 
+        this.unsubscribeController?.();
+
+        this.unsubscribeController = null;
+
         this.unsubscribeLanguage?.();
 
         this.unsubscribeLanguage = null;
+
+        this.listeners.clear();
 
         this.bar.remove();
 
         this.buttons = [];
     }
-}
+}git 
