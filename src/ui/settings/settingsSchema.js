@@ -163,10 +163,37 @@ const RENDER_SCALE_OPTIONS = RENDER_SCALES.map(
 
 
 // ==================================================
+// GENERAL
+// ==================================================
+
+export const GENERAL_SCHEMA = [
+
+    group('menuBackground', [
+
+        select('general', 'menuBackgroundMode', [
+
+            option('auto', 'background.auto'),
+
+            option('video', 'background.video'),
+
+            option('static', 'background.static')
+
+        ], {
+            hint: true
+        })
+
+    ])
+
+];
+
+// ==================================================
 // GRAPHICS
 // ==================================================
 
 const G = 'graphics';
+
+
+
 
 export const GRAPHICS_SCHEMA = [
 
@@ -491,12 +518,35 @@ export const SOUND_SCHEMA = [
         toggle(S, 'muted')
     ]),
 
+    // GAME MUSIC
+
     group('music', [
 
         toggle(S, 'musicEnabled'),
 
         toggle(S, 'dynamicMusic', true)
     ]),
+
+    // MAIN MENU AUDIO
+
+    group('menuAudio', [
+
+        toggle(S, 'menuMusicEnabled', true),
+
+        slider(
+            S, 'menuMusicVolume',
+            0, 1, 0.05, percentage
+        ),
+
+        toggle(S, 'menuSfxEnabled', true),
+
+        slider(
+            S, 'menuSfxVolume',
+            0, 1, 0.05, percentage
+        )
+    ]),
+
+    // ADVANCED AUDIO
 
     group('advanced', [
 
@@ -596,6 +646,7 @@ export const CONTROLS_SCHEMA = [
 // ==================================================
 
 export const SETTINGS_SCHEMA = {
+    general: GENERAL_SCHEMA,
 
     graphics: GRAPHICS_SCHEMA,
 
@@ -609,12 +660,13 @@ export const SETTINGS_SCHEMA = {
 
 };
 
-
 // ==================================================
 // SETTINGS TABS
 // ==================================================
 
 export const SETTINGS_TABS = [
+
+    'general',
 
     'graphics',
 

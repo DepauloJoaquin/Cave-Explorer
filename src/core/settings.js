@@ -135,6 +135,16 @@ const DEFAULTS = {
     backgroundAudio: false, // seguir sonando con la ventana en segundo plano
     maxVoices: 32,          // sonidos simultáneos como máximo
 
+
+    // Main menu audio
+    menuMusicEnabled: true,
+    menuMusicVolume: 0.5,
+
+    menuSfxEnabled: true,
+    menuSfxVolume: 0.5,
+
+    menuBackgroundMode: 'auto',
+
     // Efectos
     vfx: true,            // animaciones pixelfx (explosiones, chispas...)
     hitStop: false,       // congelar unos ms al golpear (da peso al impacto)

@@ -1,6 +1,7 @@
 export default {
 
     tabs: {
+        general: 'General',
         graphics: 'Gráficos',
         camera: 'Cámara',
         particles: 'Partículas',
@@ -32,6 +33,9 @@ export default {
     },
 
     groups: {
+
+        menuBackground: 'Menú principal',
+
         quality: 'Calidad',
         upscaling: 'Escalado (FSR)',
         frameGeneration: 'Generación de fotogramas',
@@ -51,11 +55,33 @@ export default {
 
         volume: 'Volumen',
         music: 'Música',
+        menuAudio: 'Menú principal',
         advanced: 'Avanzado',
 
         animations: 'Animaciones',
         screen: 'Cámara y pantalla'
     },
+
+
+    // ==================================================
+    // GENERAL
+    // ==================================================
+
+    general: {
+
+        menuBackgroundMode: {
+            label: 'Fondo del menú',
+            description:
+                'Selecciona un fondo animado o estático. ' +
+                'El modo automático respeta las preferencias ' +
+                'de movimiento reducido del sistema.'
+        }
+    },
+
+
+    // ==================================================
+    // GRAPHICS
+    // ==================================================
 
     graphics: {
 
@@ -150,6 +176,11 @@ export default {
         }
     },
 
+
+    // ==================================================
+    // CAMERA
+    // ==================================================
+
     camera: {
 
         cameraZoom: {
@@ -172,6 +203,11 @@ export default {
                 'Terreno adicional que se carga fuera de la pantalla.'
         }
     },
+
+
+    // ==================================================
+    // PARTICLES
+    // ==================================================
 
     particles: {
 
@@ -260,7 +296,8 @@ export default {
 
         streamRate: {
             label: 'Caudal',
-            description: 'Partículas emitidas por segundo.'
+            description:
+                'Partículas emitidas por segundo.'
         },
 
         streamSpeed: {
@@ -279,6 +316,11 @@ export default {
                 'Suaviza el movimiento entre los pasos de física.'
         }
     },
+
+
+    // ==================================================
+    // SOUND
+    // ==================================================
 
     sound: {
 
@@ -316,6 +358,26 @@ export default {
                 'Cambia la música según el peligro durante la partida.'
         },
 
+        menuMusicEnabled: {
+            label: 'Música del menú',
+            description:
+                'Reproduce música ambiental en el menú principal.'
+        },
+
+        menuMusicVolume: {
+            label: 'Volumen de música del menú'
+        },
+
+        menuSfxEnabled: {
+            label: 'Sonidos del menú',
+            description:
+                'Reproduce efectos sonoros al navegar por la interfaz del menú principal.'
+        },
+
+        menuSfxVolume: {
+            label: 'Volumen de sonidos del menú'
+        },
+
         caveReverb: {
             label: 'Eco de la cueva',
             description:
@@ -341,6 +403,11 @@ export default {
         }
     },
 
+
+    // ==================================================
+    // EFFECTS
+    // ==================================================
+
     effects: {
 
         vfx: {
@@ -364,7 +431,18 @@ export default {
         }
     },
 
+
+    // ==================================================
+    // SELECT OPTIONS
+    // ==================================================
+
     options: {
+
+        background: {
+            auto: 'Automático',
+            video: 'Animado',
+            static: 'Estático'
+        },
 
         fps: {
             vsync: 'V-Sync (frecuencia del monitor)',
@@ -433,6 +511,11 @@ export default {
             high: '48'
         }
     },
+
+
+    // ==================================================
+    // CONTROLS
+    // ==================================================
 
     controls: {
 

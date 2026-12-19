@@ -54,7 +54,8 @@ export default {
         advanced: 'Advanced',
 
         animations: 'Animations',
-        screen: 'Camera and screen'
+        screen: 'Camera and screen',
+        menuAudio: 'Main menu'
     },
 
     graphics: {
@@ -338,7 +339,27 @@ export default {
             label: 'Simultaneous sounds',
             description:
                 'Maximum number of simultaneous sounds.'
-        }
+        },
+
+            menuMusicEnabled: {
+            label: 'Menu music',
+            description:
+                'Plays ambient music in the main menu.'
+        },
+
+        menuMusicVolume: {
+            label: 'Menu music volume'
+        },
+
+        menuSfxEnabled: {
+            label: 'Menu sound effects',
+            description:
+                'Plays sound effects when navigating the main menu interface.'
+        },
+
+        menuSfxVolume: {
+            label: 'Menu sound effects volume'
+        },
     },
 
     effects: {

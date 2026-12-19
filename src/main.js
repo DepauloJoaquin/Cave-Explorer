@@ -31,48 +31,165 @@ import {
     SettingsController
 } from './ui/settings/SettingsController.js';
 
+import {
+    MenuMusicPlayer
+} from './audio/menu/MenuMusicPlayer.js';
+
+import {
+    MenuSfxPlayer
+} from './audio/menu/MenuSfxPlayer.js';
+
+import {
+    MenuAudioController
+} from './audio/menu/MenuAudioController.js';
+
+import {
+    StaticBackground
+} from './ui/menu/background/StaticBackground.js';
+
+import {
+    VideoBackground
+} from './ui/menu/background/VideoBackground.js';
+
+import {
+    MenuBackgroundController
+} from './ui/menu/background/MenuBackgroundController.js';
+
+import menuTheme
+    from './assets/menu/music/menu_theme.ogg?url';
+
+import menuBackgroundVideo
+    from './assets/menu/background/gameplay.webm?url';
+
+import menuBackgroundImage
+    from './assets/menu/background/gameplay.webp?url';
+
+
+// ==================================================
+// INITIALIZATION
+// ==================================================
+
 initPreferences();
 
 initI18n();
 
 initDomTranslator();
 
-// --------------------------------------------------
-// CONFIGURACIÓN DEL MENÚ PRINCIPAL
-// --------------------------------------------------
+const menuRoot =
+    document.querySelector('#main-menu');
+
+
+// ==================================================
+// MENU BACKGROUND
+// ==================================================
+
+const backgroundRoot =
+    menuRoot.querySelector('.menu-background');
+
+const staticBackground = new StaticBackground(
+
+    menuBackgroundImage
+);
+
+const videoBackground = new VideoBackground(
+
+    menuBackgroundVideo
+);
+
+const menuBackgroundController =
+    new MenuBackgroundController(
+
+        backgroundRoot,
+
+        {
+            staticBackground,
+
+            videoBackground
+        }
+    );
+
+menuBackgroundController.init();
+
+
+// ==================================================
+// MENU AUDIO
+// ==================================================
+
+const menuMusicPlayer = new MenuMusicPlayer(
+
+    menuTheme
+);
+
+const menuSfxPlayer = new MenuSfxPlayer();
+
+const menuAudioController = new MenuAudioController(
+
+    menuMusicPlayer,
+
+    menuSfxPlayer,
+
+    menuRoot
+);
+
+menuAudioController.init();
+
+menuAudioController.activate();
+
+
+// ==================================================
+// SHARED SETTINGS
+// ==================================================
 
 const settingsView = new SettingsView(
 
     document.querySelector('#main-settings-host')
-
 );
 
 const settingsController = new SettingsController(
 
-    settingsView
+    settingsView,
 
+    {
+        onTestSound: () => {
+
+            menuAudioController.playSfx(
+                'ui_select'
+            );
+        }
+    }
 );
 
 settingsController.init();
 
-// --------------------------------------------------
-// CARGA DIFERIDA DEL JUEGO
-// --------------------------------------------------
+
+// ==================================================
+// LAZY GAME INITIALIZATION
+// ==================================================
 
 async function startGame() {
 
-    await import('./gameRuntime.js');
+    await menuAudioController.deactivate();
 
+    try {
+
+        await import('./gameRuntime.js');
+
+    } catch (error) {
+
+        menuAudioController.activate();
+
+        throw error;
+    }
 }
 
-// --------------------------------------------------
-// MENÚ PRINCIPAL
-// --------------------------------------------------
+
+// ==================================================
+// MAIN MENU
+// ==================================================
 
 const mainMenuView = new MainMenuView(
 
-    document.querySelector('#main-menu')
-
+    menuRoot
 );
 
 const mainMenuController = new MainMenuController(
@@ -80,7 +197,6 @@ const mainMenuController = new MainMenuController(
     mainMenuView,
 
     startGame
-
 );
 
 mainMenuController.init();
