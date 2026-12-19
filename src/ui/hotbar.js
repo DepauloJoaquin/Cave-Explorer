@@ -21,6 +21,10 @@ import {
     getShortToolName
 } from '../i18n/toolLocalization.js';
 
+import {
+    renderToolIcon
+} from './icons/ToolIcons.js';
+
 
 // ==================================================
 // CONSTANTS
@@ -54,8 +58,6 @@ const STORAGE_KEY = 'cave-explorer-hotbar';
 export class Hotbar {
 
     constructor(root, toolController) {
-
-        // Compatibilidad temporal con ToolPanel.
 
         this.controller =
             toolController.controller ?? toolController;
@@ -218,6 +220,7 @@ export class Hotbar {
             event.altKey ||
             event.metaKey
         ) {
+
             return false;
         }
 
@@ -227,6 +230,7 @@ export class Hotbar {
                 'input, select, textarea, [contenteditable]'
             )
         ) {
+
             return false;
         }
 
@@ -289,7 +293,9 @@ export class Hotbar {
         return DEFAULT_SLOTS.map((id, index) => {
 
             const savedId = Array.isArray(saved)
+
                 ? saved[index]
+
                 : null;
 
             return TOOLS.find(
@@ -334,6 +340,7 @@ export class Hotbar {
     getSlot(index) {
 
         if (!this.isValidIndex(index)) {
+
             return null;
         }
 
@@ -350,7 +357,9 @@ export class Hotbar {
     isValidIndex(index) {
 
         return Number.isInteger(index)
+
             && index >= 0
+
             && index < this.slots.length;
     }
 
@@ -380,11 +389,6 @@ export class Hotbar {
 
             button.dataset.hover = 'on';
 
-            button.style.setProperty(
-                '--slot-color',
-                tool?.color ?? '#304751'
-            );
-
             button.innerHTML = `
 
                 <span class="hotbar-key"></span>
@@ -399,13 +403,11 @@ export class Hotbar {
                 '.hotbar-key'
             ).textContent = KEYS[index];
 
-            button.querySelector(
-                '.hotbar-icon'
-            ).textContent = tool?.icon ?? '';
-
             this.slotsEl.appendChild(button);
 
             this.buttons.push(button);
+
+            this.renderSlot(index);
         });
 
         this.refreshLanguage();
@@ -429,13 +431,19 @@ export class Hotbar {
         const tool = this.slots[index];
 
         button.style.setProperty(
+
             '--slot-color',
+
             tool?.color ?? '#304751'
         );
 
-        button.querySelector(
+        button.dataset.toolId = tool?.id ?? '';
+
+        const icon = button.querySelector(
             '.hotbar-icon'
-        ).textContent = tool?.icon ?? '';
+        );
+
+        renderToolIcon(icon, tool);
 
         this.refreshSlotLanguage(index);
 
@@ -503,6 +511,7 @@ export class Hotbar {
         if (!this.canInteract()) return false;
 
         if (!this.isValidIndex(index)) {
+
             return false;
         }
 
@@ -532,6 +541,7 @@ export class Hotbar {
     setSlot(index, tool) {
 
         if (!this.isValidIndex(index)) {
+
             return false;
         }
 
@@ -557,9 +567,13 @@ export class Hotbar {
         });
 
         this.notify({
+
             type: 'slot-changed',
+
             index,
+
             current: registeredTool,
+
             previous
         });
 
@@ -586,7 +600,7 @@ export class Hotbar {
 
 
     // ==================================================
-    // ACTIVE TOOL SYNCHRONIZATION
+    // ACTIVE TOOL
     // ==================================================
 
     sync(tool = this.controller.active) {
@@ -615,7 +629,9 @@ export class Hotbar {
         if (!button) return;
 
         const active =
+
             Boolean(tool) &&
+
             this.slots[index]?.id === tool.id;
 
         button.classList.toggle(
@@ -631,7 +647,7 @@ export class Hotbar {
 
 
     // ==================================================
-    // BRUSH RADIUS SYNCHRONIZATION
+    // BRUSH RADIUS
     // ==================================================
 
     syncRadius(radius = this.controller.radius) {
@@ -646,7 +662,9 @@ export class Hotbar {
         }
 
         this.brushSize.setAttribute(
+
             'aria-label',
+
             `${toolText('brush')}: ${text}`
         );
     }
@@ -661,6 +679,7 @@ export class Hotbar {
         if (typeof listener !== 'function') {
 
             throw new TypeError(
+
                 'Hotbar listener must be a function.'
             );
         }

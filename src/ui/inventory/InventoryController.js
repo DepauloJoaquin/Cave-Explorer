@@ -1,6 +1,8 @@
 import { InventoryView } from './InventoryView.js';
 
-import { ToolChangeType } from '../../tools/ToolController.js';
+import {
+    ToolChangeType
+} from '../../tools/ToolController.js';
 
 import {
     AppState,
@@ -9,7 +11,9 @@ import {
     onAppStateChange
 } from '../../core/appState.js';
 
-import { onLanguageChange } from '../../i18n/i18n.js';
+import {
+    onLanguageChange
+} from '../../i18n/i18n.js';
 
 import { sound } from '../../audio/sound.js';
 
@@ -19,12 +23,12 @@ export class InventoryController {
     constructor(root, toolController, hotbar, options = {}) {
 
         this.toolController = toolController;
-
         this.hotbar = hotbar;
 
         this.canOpen = options.canOpen ?? (() => true);
 
-        this.activeCategory = toolController.active?.group
+        this.activeCategory =
+            toolController.active?.group
             ?? toolController.groups[0]?.id
             ?? null;
 
@@ -36,32 +40,35 @@ export class InventoryController {
 
             onClose: () => this.close(),
 
-            onCategorySelect: id => this.selectCategory(id),
+            onCategorySelect: id =>
+                this.selectCategory(id),
 
-            onToolSelect: id => this.selectTool(id),
+            onToolSelect: id =>
+                this.selectTool(id),
 
-            onSlotSelect: index => this.assignSlot(index),
+            onSlotSelect: index =>
+                this.assignSlot(index),
 
-            onRadiusChange: radius => this.setRadius(radius)
+            onRadiusChange: radius =>
+                this.setRadius(radius)
         });
 
         this.bindEvents();
-
         this.subscribeToChanges();
 
         this.view.refreshLanguage();
     }
 
 
+    // ==================================================
+    // STATE
+    // ==================================================
+
     get isOpen() {
 
         return this.view.visible;
     }
 
-
-    // ==================================================
-    // OPEN / CLOSE
-    // ==================================================
 
     open() {
 
@@ -79,9 +86,10 @@ export class InventoryController {
 
     close() {
 
-        if (
-            getAppState() !== AppState.INVENTORY
-        ) return false;
+        if (getAppState() !== AppState.INVENTORY) {
+
+            return false;
+        }
 
         return setAppState(AppState.PLAYING);
     }
@@ -102,37 +110,39 @@ export class InventoryController {
     bindEvents() {
 
         const options = {
-
             signal: this.abortController.signal,
-
             capture: true
         };
 
-        window.addEventListener('keydown', event => {
+        window.addEventListener(
+            'keydown',
+            event => this.handleKeyboard(event),
+            options
+        );
 
-            this.handleKeyboard(event);
+        window.addEventListener(
+            'keyup',
+            event => {
 
-        }, options);
+                if (
+                    event.key.toLowerCase() ===
+                    this.blockedCloseKey
+                ) {
 
+                    this.blockedCloseKey = null;
+                }
+            },
+            options
+        );
 
-        window.addEventListener('keyup', event => {
-
-            if (
-                event.key.toLowerCase() ===
-                this.blockedCloseKey
-            ) {
+        window.addEventListener(
+            'blur',
+            () => {
 
                 this.blockedCloseKey = null;
-            }
-
-        }, options);
-
-
-        window.addEventListener('blur', () => {
-
-            this.blockedCloseKey = null;
-
-        }, options);
+            },
+            options
+        );
     }
 
 
@@ -143,22 +153,19 @@ export class InventoryController {
         const state = getAppState();
 
         const modified =
-
             event.ctrlKey ||
-
             event.altKey ||
-
             event.metaKey;
 
 
-        // Prevent a held Escape/T from triggering another menu.
+        // Evitar que mantener Escape o T presionado
+        // active otro menú.
 
         if (key === this.blockedCloseKey) {
 
             if (event.repeat) {
 
                 event.preventDefault();
-
                 event.stopImmediatePropagation();
 
                 return;
@@ -170,18 +177,11 @@ export class InventoryController {
 
         if (state === AppState.INVENTORY) {
 
-            // Do not forward modal keyboard input
-            // to gameplay listeners.
-
             event.stopImmediatePropagation();
 
-
             if (
-
                 key === 'escape' ||
-
                 (key === 't' && !modified)
-
             ) {
 
                 event.preventDefault();
@@ -205,19 +205,19 @@ export class InventoryController {
             }
 
 
-            const match = /^Digit(\d)$/.exec(
-                event.code
-            );
+            const match = /^Digit(\d)$/.exec(event.code);
 
-
-            if (match && event.shiftKey && !modified) {
+            if (
+                match &&
+                event.shiftKey &&
+                !modified
+            ) {
 
                 event.preventDefault();
 
                 if (!event.repeat) {
 
                     const index =
-
                         (Number(match[1]) + 9) % 10;
 
                     this.assignSlot(index);
@@ -229,13 +229,9 @@ export class InventoryController {
 
 
         if (
-
             state !== AppState.PLAYING ||
-
             key !== 't' ||
-
             modified
-
         ) {
 
             return;
@@ -243,50 +239,44 @@ export class InventoryController {
 
 
         if (
-
             event.target instanceof HTMLElement &&
-
             event.target.closest(
-
                 'input, select, textarea, [contenteditable]'
             )
-
         ) {
 
             return;
         }
 
-
         event.preventDefault();
-
         event.stopImmediatePropagation();
 
-        if (!event.repeat) this.open();
+        if (!event.repeat) {
+
+            this.open();
+        }
     }
 
+
+    // ==================================================
+    // KEYBOARD ACCESSIBILITY
+    // ==================================================
 
     handleTabNavigation(event) {
 
         const focusable = Array.from(
 
             this.view.panel.querySelectorAll(
-
                 'button:not([disabled]), ' +
-
                 'input:not([disabled]), ' +
-
                 'select:not([disabled]), ' +
-
                 'textarea:not([disabled]), ' +
-
                 '[tabindex]:not([tabindex="-1"])'
             )
 
         ).filter(
-
             element => element.getClientRects().length > 0
         );
-
 
         if (!focusable.length) {
 
@@ -295,10 +285,11 @@ export class InventoryController {
             return;
         }
 
-
         const first = focusable[0];
 
-        const last = focusable[focusable.length - 1];
+        const last = focusable[
+            focusable.length - 1
+        ];
 
         const current = document.activeElement;
 
@@ -310,9 +301,8 @@ export class InventoryController {
             (event.shiftKey ? last : first).focus();
 
         } else if (
-
-            event.shiftKey && current === first
-
+            event.shiftKey &&
+            current === first
         ) {
 
             event.preventDefault();
@@ -320,9 +310,8 @@ export class InventoryController {
             last.focus();
 
         } else if (
-
-            !event.shiftKey && current === last
-
+            !event.shiftKey &&
+            current === last
         ) {
 
             event.preventDefault();
@@ -339,51 +328,45 @@ export class InventoryController {
     subscribeToChanges() {
 
         this.unsubscribeAppState =
+            onAppStateChange(
 
-            onAppStateChange((current, previous) => {
-
-                this.handleAppStateChange(
-
-                    current,
-
-                    previous
-                );
-            });
-
+                (current, previous) =>
+                    this.handleAppStateChange(
+                        current,
+                        previous
+                    )
+            );
 
         this.unsubscribeTools =
+            this.toolController.subscribe(
 
-            this.toolController.subscribe(event => {
-
-                this.handleToolChange(event);
-            });
-
+                event => this.handleToolChange(event)
+            );
 
         this.unsubscribeHotbar =
+            this.hotbar.subscribe(
 
-            this.hotbar.subscribe(event => {
-
-                this.handleHotbarChange(event);
-            });
-
+                event => this.handleHotbarChange(event)
+            );
 
         this.unsubscribeLanguage =
+            onLanguageChange(
 
-            onLanguageChange(() => {
-
-                this.refreshLanguage();
-            });
+                () => this.refreshLanguage()
+            );
     }
 
+
+    // ==================================================
+    // APP STATE
+    // ==================================================
 
     handleAppStateChange(current, previous) {
 
         if (current === AppState.INVENTORY) {
 
             this.activeCategory =
-
                 this.toolController.active?.group
-
                 ?? this.activeCategory;
 
             this.render();
@@ -391,7 +374,6 @@ export class InventoryController {
             this.view.show();
 
             sound.play('ui_panel', {
-
                 pitch: 1.1
             });
 
@@ -402,7 +384,6 @@ export class InventoryController {
             if (current === AppState.PLAYING) {
 
                 sound.play('ui_panel', {
-
                     pitch: 0.85
                 });
             }
@@ -411,25 +392,21 @@ export class InventoryController {
 
 
     // ==================================================
-    // SELECTION AND ASSIGNMENT
+    // CATEGORIES
     // ==================================================
 
     selectCategory(id) {
 
-        if (
-            getAppState() !== AppState.INVENTORY
-        ) return false;
-
-
-        if (!this.toolController.groups.some(
-
-            group => group.id === id
-
-        )) {
+        if (getAppState() !== AppState.INVENTORY) {
 
             return false;
         }
 
+        const exists = this.toolController.groups.some(
+            group => group.id === id
+        );
+
+        if (!exists) return false;
 
         if (this.activeCategory === id) return false;
 
@@ -439,43 +416,32 @@ export class InventoryController {
 
         this.renderTools();
 
+        this.view.clearFeedback();
+
         return true;
     }
 
 
+    // ==================================================
+    // TOOL SELECTION
+    // ==================================================
+
     selectTool(id) {
 
-        if (
-            getAppState() !== AppState.INVENTORY
-        ) return false;
+        if (getAppState() !== AppState.INVENTORY) {
 
-        return this.toolController.selectById(id);
-    }
+            return false;
+        }
 
+        const selected =
+            this.toolController.selectById(id);
 
-    setRadius(radius) {
+        if (selected) {
 
-        if (
-            getAppState() !== AppState.INVENTORY
-        ) return false;
+            this.view.clearFeedback();
+        }
 
-        return this.toolController.setRadius(radius);
-    }
-
-
-    assignSlot(index) {
-
-        if (
-            getAppState() !== AppState.INVENTORY
-        ) return false;
-
-        const tool = this.toolController.active;
-
-        return tool
-
-            ? this.hotbar.setSlot(index, tool)
-
-            : false;
+        return selected;
     }
 
 
@@ -488,27 +454,22 @@ export class InventoryController {
             case ToolChangeType.SELECTION:
 
                 this.view.setActiveTool(
-
                     event.current?.id
                 );
 
                 this.view.renderDetails(
-
                     event.current
                 );
 
                 this.view.syncSlots(
-
                     event.current?.id
                 );
 
                 break;
 
-
             case ToolChangeType.RADIUS:
 
                 this.view.setRadius(
-
                     event.current
                 );
 
@@ -517,29 +478,66 @@ export class InventoryController {
     }
 
 
+    // ==================================================
+    // BRUSH
+    // ==================================================
+
+    setRadius(radius) {
+
+        if (getAppState() !== AppState.INVENTORY) {
+
+            return false;
+        }
+
+        return this.toolController.setRadius(radius);
+    }
+
+
+    // ==================================================
+    // HOTBAR
+    // ==================================================
+
+    assignSlot(index) {
+
+        if (getAppState() !== AppState.INVENTORY) {
+
+            return false;
+        }
+
+        const tool = this.toolController.active;
+
+        if (!tool) return false;
+
+        return this.hotbar.setSlot(index, tool);
+    }
+
+
     handleHotbarChange(event) {
 
         if (
-
             !this.isOpen ||
-
             event.type !== 'slot-changed'
+        ) {
 
-        ) return;
+            return;
+        }
+
 
         this.view.updateSlot(
-
             event.index,
-
             event.current,
-
             this.toolController.active?.id
+        );
+
+        this.view.showAssignment(
+            event.index,
+            event.current
         );
     }
 
 
     // ==================================================
-    // RENDER / LOCALIZATION
+    // RENDER
     // ==================================================
 
     render() {
@@ -549,9 +547,7 @@ export class InventoryController {
         this.view.refreshLanguage();
 
         this.view.renderCategories(
-
             this.toolController.groups,
-
             this.activeCategory
         );
 
@@ -560,14 +556,11 @@ export class InventoryController {
         this.view.renderDetails(active);
 
         this.view.setRadius(
-
             this.toolController.radius
         );
 
         this.view.renderSlots(
-
             this.hotbar.getSlots(),
-
             active?.id
         );
     }
@@ -575,17 +568,21 @@ export class InventoryController {
 
     renderTools() {
 
-        this.view.renderTools(
-
+        const tools =
             this.toolController.getToolsByGroup(
-
                 this.activeCategory
-            ),
+            );
 
+        this.view.renderTools(
+            tools,
             this.toolController.active?.id
         );
     }
 
+
+    // ==================================================
+    // LOCALIZATION
+    // ==================================================
 
     refreshLanguage() {
 
@@ -594,7 +591,6 @@ export class InventoryController {
             this.render();
 
             this.view.closeButton.focus({
-
                 preventScroll: true
             });
 
@@ -619,19 +615,13 @@ export class InventoryController {
         }
 
         this.unsubscribeAppState?.();
-
         this.unsubscribeTools?.();
-
         this.unsubscribeHotbar?.();
-
         this.unsubscribeLanguage?.();
 
         this.unsubscribeAppState = null;
-
         this.unsubscribeTools = null;
-
         this.unsubscribeHotbar = null;
-
         this.unsubscribeLanguage = null;
 
         this.view.destroy();
