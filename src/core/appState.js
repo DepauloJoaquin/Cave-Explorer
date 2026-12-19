@@ -1,13 +1,17 @@
 export const AppState = Object.freeze({
+
     BOOT: 'boot',
     MAIN_MENU: 'main_menu',
     LOADING: 'loading',
     PLAYING: 'playing',
     PAUSED: 'paused',
+    INVENTORY: 'inventory',
     ERROR: 'error'
 });
 
+
 const allowedTransitions = {
+
     [AppState.BOOT]: new Set([
         AppState.MAIN_MENU,
         AppState.ERROR
@@ -25,6 +29,7 @@ const allowedTransitions = {
 
     [AppState.PLAYING]: new Set([
         AppState.PAUSED,
+        AppState.INVENTORY,
         AppState.MAIN_MENU,
         AppState.ERROR
     ]),
@@ -34,33 +39,58 @@ const allowedTransitions = {
         AppState.MAIN_MENU
     ]),
 
+    [AppState.INVENTORY]: new Set([
+        AppState.PLAYING,
+        AppState.MAIN_MENU,
+        AppState.ERROR
+    ]),
+
     [AppState.ERROR]: new Set([
         AppState.MAIN_MENU
     ])
 };
 
+
 let currentState = AppState.BOOT;
+
 
 const listeners = new Set();
 
+
+// ==================================================
+// STATE QUERIES
+// ==================================================
+
 export function getAppState() {
+
     return currentState;
 }
 
+
 export function isAppState(state) {
+
     return currentState === state;
 }
 
+
 export function canTransitionTo(nextState) {
+
     return allowedTransitions[currentState]?.has(
         nextState
     ) ?? false;
 }
 
+
+// ==================================================
+// STATE TRANSITIONS
+// ==================================================
+
 export function setAppState(nextState) {
+
     if (currentState === nextState) return false;
 
     if (!canTransitionTo(nextState)) {
+
         console.warn(
             `Invalid transition: ${currentState} -> ${nextState}`
         );
@@ -72,19 +102,31 @@ export function setAppState(nextState) {
 
     currentState = nextState;
 
-    notifyListeners(currentState, previousState);
+    notifyListeners(
+        currentState,
+        previousState
+    );
 
     return true;
 }
 
+
+// ==================================================
+// OBSERVER
+// ==================================================
+
 export function onAppStateChange(listener) {
+
     listeners.add(listener);
 
     return () => listeners.delete(listener);
 }
 
+
 function notifyListeners(current, previous) {
+
     for (const listener of listeners) {
+
         listener(current, previous);
     }
 }

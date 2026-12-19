@@ -1,0 +1,1144 @@
+/* ==================================================
+   CAVE EXPLORER - INVENTORY
+   ================================================== */
+
+:root {
+
+    --inventory-bg: #0a121a;
+    --inventory-surface: #14222c;
+    --inventory-surface-hover: #20343d;
+
+    --inventory-border: #304751;
+
+    --inventory-text: #edf1ed;
+    --inventory-muted: #91a5af;
+    --inventory-accent: #9ad8d1;
+
+    --inventory-radius: 10px;
+}
+
+
+/* ==================================================
+   OVERLAY
+   ================================================== */
+
+.inventory-overlay {
+
+    position: fixed;
+
+    inset: 0;
+
+    z-index: 55;
+
+    display: grid;
+
+    place-items: center;
+
+    padding: 24px;
+
+    background: rgba(3, 7, 12, .78);
+
+    color: var(--inventory-text);
+
+    user-select: none;
+
+    animation: inventory-fade-in 160ms ease-out;
+}
+
+
+.inventory-overlay[hidden] {
+
+    display: none !important;
+}
+
+
+/* ==================================================
+   MAIN PANEL
+   ================================================== */
+
+.inventory-panel {
+
+    display: flex;
+
+    flex-direction: column;
+
+    width: min(920px, 100%);
+
+    max-height: calc(100dvh - 48px);
+
+    min-height: 0;
+
+    overflow: hidden;
+
+    background: var(--inventory-bg);
+
+    border: 1px solid var(--inventory-border);
+
+    border-radius: var(--inventory-radius);
+
+    box-shadow: 0 24px 80px #0009;
+
+    animation: inventory-panel-in 180ms ease-out;
+}
+
+
+/* ==================================================
+   HEADER
+   ================================================== */
+
+.inventory-header {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    flex-shrink: 0;
+
+    gap: 20px;
+
+    padding: 22px 26px;
+
+    border-bottom: 1px solid var(--inventory-border);
+}
+
+
+.inventory-brand {
+
+    display: block;
+
+    color: var(--inventory-accent);
+
+    font-size: 10px;
+
+    font-weight: 700;
+
+    letter-spacing: .18em;
+}
+
+
+.inventory-header h2 {
+
+    margin: 8px 0 0;
+
+    font-size: 27px;
+
+    font-weight: 750;
+
+    letter-spacing: .04em;
+
+    line-height: 1.2;
+}
+
+
+.inventory-close {
+
+    display: grid;
+
+    place-items: center;
+
+    flex-shrink: 0;
+
+    width: 36px;
+
+    height: 36px;
+
+    padding: 0;
+
+    background: var(--inventory-surface);
+
+    border: 1px solid var(--inventory-border);
+
+    border-radius: 6px;
+
+    color: var(--inventory-muted);
+
+    font: inherit;
+
+    font-size: 14px;
+
+    cursor: pointer;
+
+    transition:
+
+        color 120ms,
+
+        background 120ms,
+
+        border-color 120ms;
+}
+
+
+.inventory-close:hover {
+
+    background: var(--inventory-surface-hover);
+
+    border-color: var(--inventory-accent);
+
+    color: var(--inventory-text);
+}
+
+
+/* ==================================================
+   CATEGORIES
+   ================================================== */
+
+.inventory-categories {
+
+    display: flex;
+
+    flex-shrink: 0;
+
+    gap: 6px;
+
+    padding: 14px 26px;
+
+    overflow-x: auto;
+
+    border-bottom: 1px solid var(--inventory-border);
+
+    scrollbar-width: thin;
+
+    scrollbar-color:
+
+        var(--inventory-border)
+
+        transparent;
+}
+
+
+.inventory-category {
+
+    position: relative;
+
+    flex: 1 0 auto;
+
+    min-height: 38px;
+
+    padding: 10px 14px;
+
+    background: transparent;
+
+    border: 1px solid transparent;
+
+    border-radius: 5px;
+
+    color: var(--inventory-muted);
+
+    font: inherit;
+
+    font-size: 12px;
+
+    font-weight: 650;
+
+    white-space: nowrap;
+
+    cursor: pointer;
+
+    transition:
+
+        background 120ms,
+
+        color 120ms,
+
+        border-color 120ms;
+}
+
+
+.inventory-category:hover {
+
+    background: var(--inventory-surface);
+
+    color: var(--inventory-text);
+}
+
+
+.inventory-category.active {
+
+    background: var(--inventory-surface);
+
+    border-color: var(--inventory-border);
+
+    color: var(--inventory-accent);
+}
+
+
+.inventory-category.active::after {
+
+    position: absolute;
+
+    right: 14px;
+
+    bottom: -1px;
+
+    left: 14px;
+
+    height: 2px;
+
+    border-radius: 2px;
+
+    background: var(--inventory-accent);
+
+    content: '';
+}
+
+
+/* ==================================================
+   CONTENT
+   ================================================== */
+
+.inventory-content {
+
+    display: grid;
+
+    grid-template-columns:
+
+        minmax(0, 1fr)
+
+        minmax(0, 245px);
+
+    flex: 1 1 auto;
+
+    align-items: stretch;
+
+    gap: 20px;
+
+    min-height: 0;
+
+    padding: 22px 26px;
+
+    overflow-y: auto;
+
+    scrollbar-width: thin;
+
+    scrollbar-color:
+
+        var(--inventory-border)
+
+        transparent;
+}
+
+
+/* ==================================================
+   TOOL GRID
+   ================================================== */
+
+.inventory-tools {
+
+    min-width: 0;
+}
+
+
+.inventory-grid {
+
+    display: grid;
+
+    grid-template-columns:
+
+        repeat(4, minmax(0, 1fr));
+
+    align-content: start;
+
+    gap: 10px;
+}
+
+
+/* ==================================================
+   TOOL CARD
+   ================================================== */
+
+.inventory-tool {
+
+    position: relative;
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 10px;
+
+    min-width: 0;
+
+    min-height: 104px;
+
+    padding: 14px 8px;
+
+    background: var(--inventory-surface);
+
+    border: 1px solid var(--inventory-border);
+
+    border-radius: 7px;
+
+    color: var(--inventory-text);
+
+    font: inherit;
+
+    cursor: pointer;
+
+    transition:
+
+        background 140ms,
+
+        border-color 140ms,
+
+        transform 140ms;
+}
+
+
+.inventory-tool:hover {
+
+    background: var(--inventory-surface-hover);
+
+    border-color: var(--tool-color);
+
+    transform: translateY(-2px);
+}
+
+
+.inventory-tool.active {
+
+    background: color-mix(
+
+        in srgb,
+
+        var(--tool-color) 12%,
+
+        var(--inventory-surface)
+    );
+
+    border-color: var(--tool-color);
+
+    box-shadow:
+
+        inset 0 -3px 0 var(--tool-color);
+}
+
+
+.inventory-tool.active::after {
+
+    position: absolute;
+
+    top: 8px;
+
+    right: 8px;
+
+    width: 6px;
+
+    height: 6px;
+
+    border-radius: 50%;
+
+    background: var(--tool-color);
+
+    content: '';
+}
+
+
+.inventory-tool-icon {
+
+    display: grid;
+
+    place-items: center;
+
+    flex-shrink: 0;
+
+    width: 34px;
+
+    height: 34px;
+
+    border-radius: 6px;
+
+    background: var(--tool-color);
+
+    box-shadow: inset 0 0 0 1px #ffffff20;
+
+    color: #080d15;
+
+    font-size: 20px;
+
+    font-weight: 800;
+}
+
+
+.inventory-tool-label {
+
+    max-width: 100%;
+
+    color: var(--inventory-text);
+
+    font-size: 11px;
+
+    font-weight: 550;
+
+    line-height: 1.4;
+
+    text-align: center;
+
+    white-space: normal;
+
+    overflow-wrap: anywhere;
+}
+
+
+/* ==================================================
+   TOOL DETAILS
+   ================================================== */
+
+.inventory-details {
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-self: start;
+
+    min-width: 0;
+
+    padding: 14px;
+
+    background: var(--inventory-surface);
+
+    border: 1px solid var(--inventory-border);
+
+    border-radius: 7px;
+}
+
+
+.inventory-preview {
+
+    position: relative;
+
+    display: grid;
+
+    place-items: center;
+
+    min-height: 112px;
+
+    background:
+
+        linear-gradient(
+
+            #30475122 1px,
+
+            transparent 1px
+        ),
+
+        linear-gradient(
+
+            90deg,
+
+            #30475122 1px,
+
+            transparent 1px
+        ),
+
+        #0a121a;
+
+    background-size:
+
+        16px 16px,
+
+        16px 16px,
+
+        auto;
+
+    border: 1px solid var(--inventory-border);
+
+    border-radius: 5px;
+}
+
+
+.inventory-preview-icon {
+
+    display: grid;
+
+    place-items: center;
+
+    width: 54px;
+
+    height: 54px;
+
+    border-radius: 8px;
+
+    box-shadow: inset 0 0 0 1px #ffffff25;
+
+    color: #080d15;
+
+    font-size: 32px;
+
+    font-weight: 800;
+}
+
+
+.inventory-tool-name {
+
+    margin: 16px 0 6px;
+
+    color: var(--inventory-text);
+
+    font-size: 17px;
+
+    font-weight: 700;
+
+    line-height: 1.35;
+
+    overflow-wrap: anywhere;
+}
+
+
+.inventory-tool-description {
+
+    min-height: 48px;
+
+    margin: 0 0 18px;
+
+    color: var(--inventory-muted);
+
+    font-size: 12px;
+
+    line-height: 1.65;
+
+    overflow-wrap: anywhere;
+}
+
+
+/* ==================================================
+   BRUSH CONTROL
+   ================================================== */
+
+.inventory-brush {
+
+    display: grid;
+
+    grid-template-columns:
+
+        minmax(0, 1fr)
+
+        auto;
+
+    align-items: center;
+
+    gap: 12px;
+
+    padding-top: 16px;
+
+    border-top: 1px solid var(--inventory-border);
+}
+
+
+.inventory-brush-label {
+
+    color: var(--inventory-muted);
+
+    font-size: 11px;
+
+    font-weight: 650;
+}
+
+
+.inventory-brush output {
+
+    color: var(--inventory-accent);
+
+    font-size: 12px;
+
+    font-weight: 700;
+
+    font-variant-numeric: tabular-nums;
+}
+
+
+.inventory-brush input {
+
+    grid-column: 1 / -1;
+
+    width: 100%;
+
+    margin: 0;
+
+    accent-color: var(--inventory-accent);
+
+    cursor: pointer;
+}
+
+
+/* ==================================================
+   FOOTER
+   ================================================== */
+
+.inventory-footer {
+
+    flex-shrink: 0;
+
+    padding: 18px 26px 22px;
+
+    border-top: 1px solid var(--inventory-border);
+}
+
+
+.inventory-slots-title {
+
+    margin: 0 0 12px;
+
+    color: var(--inventory-muted);
+
+    font-size: 10px;
+
+    font-weight: 700;
+
+    text-transform: uppercase;
+
+    letter-spacing: .13em;
+}
+
+
+/* ==================================================
+   QUICK SLOTS
+   ================================================== */
+
+.inventory-slots {
+
+    display: grid;
+
+    grid-template-columns:
+
+        repeat(10, minmax(0, 1fr));
+
+    gap: 6px;
+}
+
+
+.inventory-slot {
+
+    position: relative;
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 6px;
+
+    min-width: 0;
+
+    min-height: 72px;
+
+    padding: 16px 4px 7px;
+
+    background: var(--inventory-surface);
+
+    border: 1px solid var(--inventory-border);
+
+    border-radius: 5px;
+
+    color: var(--inventory-muted);
+
+    font: inherit;
+
+    cursor: pointer;
+
+    transition:
+
+        background 120ms,
+
+        border-color 120ms,
+
+        transform 120ms;
+}
+
+
+.inventory-slot:hover {
+
+    background: var(--inventory-surface-hover);
+
+    border-color: var(--inventory-accent);
+
+    transform: translateY(-2px);
+}
+
+
+.inventory-slot.active {
+
+    background: color-mix(
+
+        in srgb,
+
+        var(--slot-color) 12%,
+
+        var(--inventory-surface)
+    );
+
+    border-color: var(--slot-color);
+
+    color: var(--inventory-text);
+}
+
+
+.inventory-slot-key {
+
+    position: absolute;
+
+    top: 5px;
+
+    left: 7px;
+
+    color: var(--inventory-muted);
+
+    font-size: 10px;
+
+    font-weight: 700;
+
+    font-variant-numeric: tabular-nums;
+}
+
+
+.inventory-slot-icon {
+
+    display: grid;
+
+    place-items: center;
+
+    flex-shrink: 0;
+
+    width: 27px;
+
+    height: 27px;
+
+    border-radius: 5px;
+
+    background: var(--slot-color);
+
+    color: #080d15;
+
+    font-size: 16px;
+
+    font-weight: 800;
+}
+
+
+.inventory-slot-name {
+
+    display: block;
+
+    width: 100%;
+
+    overflow: hidden;
+
+    color: inherit;
+
+    font-size: 10px;
+
+    text-align: center;
+
+    text-overflow: ellipsis;
+
+    white-space: nowrap;
+}
+
+
+.inventory-hint {
+
+    margin: 14px 0 0;
+
+    color: var(--inventory-muted);
+
+    font-size: 11px;
+
+    line-height: 1.5;
+
+    text-align: center;
+}
+
+
+/* ==================================================
+   KEYBOARD ACCESSIBILITY
+   ================================================== */
+
+.inventory-close:focus-visible,
+
+.inventory-category:focus-visible,
+
+.inventory-tool:focus-visible,
+
+.inventory-slot:focus-visible,
+
+.inventory-brush input:focus-visible {
+
+    outline: 2px solid var(--inventory-accent);
+
+    outline-offset: 2px;
+}
+
+
+/* ==================================================
+   ANIMATIONS
+   ================================================== */
+
+@keyframes inventory-fade-in {
+
+    from {
+
+        opacity: 0;
+    }
+
+    to {
+
+        opacity: 1;
+    }
+}
+
+
+@keyframes inventory-panel-in {
+
+    from {
+
+        opacity: 0;
+
+        transform: translateY(8px) scale(.985);
+    }
+
+    to {
+
+        opacity: 1;
+
+        transform: none;
+    }
+}
+
+
+/* ==================================================
+   RESPONSIVE
+   ================================================== */
+
+@media (max-width: 850px) {
+
+    .inventory-content {
+
+        grid-template-columns:
+
+            minmax(0, 1fr)
+
+            minmax(0, 210px);
+
+        gap: 14px;
+    }
+
+
+    .inventory-grid {
+
+        grid-template-columns:
+
+            repeat(3, minmax(0, 1fr));
+    }
+
+
+    .inventory-tool {
+
+        min-height: 90px;
+    }
+}
+
+
+@media (max-width: 650px) {
+
+    .inventory-overlay {
+
+        padding: 12px;
+    }
+
+
+    .inventory-panel {
+
+        max-height: calc(100dvh - 24px);
+    }
+
+
+    .inventory-header {
+
+        padding: 16px;
+    }
+
+
+    .inventory-header h2 {
+
+        font-size: 22px;
+    }
+
+
+    .inventory-categories {
+
+        padding: 10px 16px;
+    }
+
+
+    .inventory-content {
+
+        grid-template-columns: minmax(0, 1fr);
+
+        gap: 12px;
+
+        padding: 14px 16px;
+    }
+
+
+    .inventory-grid {
+
+        grid-template-columns:
+
+            repeat(3, minmax(0, 1fr));
+
+        gap: 7px;
+    }
+
+
+    .inventory-tool {
+
+        min-height: 82px;
+
+        padding: 9px 6px;
+    }
+
+
+    .inventory-tool-icon {
+
+        width: 28px;
+
+        height: 28px;
+
+        font-size: 17px;
+    }
+
+
+    .inventory-preview {
+
+        min-height: 80px;
+    }
+
+
+    .inventory-tool-description {
+
+        min-height: 0;
+    }
+
+
+    .inventory-footer {
+
+        padding: 12px 16px;
+    }
+
+
+    .inventory-slots {
+
+        grid-template-columns:
+
+            repeat(5, minmax(0, 1fr));
+    }
+
+
+    .inventory-slot {
+
+        min-height: 52px;
+    }
+
+
+    .inventory-slot-icon {
+
+        width: 21px;
+
+        height: 21px;
+
+        font-size: 12px;
+    }
+
+
+    .inventory-hint {
+
+        font-size: 10px;
+    }
+}
+
+
+@media (max-height: 720px) and (min-width: 651px) {
+
+    .inventory-header {
+
+        padding-top: 14px;
+
+        padding-bottom: 14px;
+    }
+
+
+    .inventory-content {
+
+        padding-top: 14px;
+
+        padding-bottom: 14px;
+    }
+
+
+    .inventory-tool {
+
+        min-height: 82px;
+    }
+
+
+    .inventory-footer {
+
+        padding-top: 12px;
+
+        padding-bottom: 12px;
+    }
+}
+
+
+/* ==================================================
+   REDUCED MOTION
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .inventory-overlay,
+
+    .inventory-panel,
+
+    .inventory-category,
+
+    .inventory-tool,
+
+    .inventory-slot,
+
+    .inventory-close {
+
+        animation: none;
+
+        transition: none;
+    }
+
+
+    .inventory-tool:hover,
+
+    .inventory-slot:hover {
+
+        transform: none;
+    }
+}
+
+
+/* ==================================================
+   CINEMATIC MODE
+   ================================================== */
+
+body.cinematic-mode .inventory-overlay {
+
+    visibility: hidden !important;
+
+    pointer-events: none !important;
+}
