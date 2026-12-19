@@ -1,6 +1,7 @@
 export default {
 
     tabs: {
+        general: 'General',
         graphics: 'Graphics',
         camera: 'Camera',
         particles: 'Particles',
@@ -32,6 +33,9 @@ export default {
     },
 
     groups: {
+
+        menuBackground: 'Main menu',
+
         quality: 'Quality',
         upscaling: 'Upscaling (FSR)',
         frameGeneration: 'Frame generation',
@@ -51,12 +55,33 @@ export default {
 
         volume: 'Volume',
         music: 'Music',
+        menuAudio: 'Main menu',
         advanced: 'Advanced',
 
         animations: 'Animations',
-        screen: 'Camera and screen',
-        menuAudio: 'Main menu'
+        screen: 'Camera and screen'
     },
+
+
+    // ==================================================
+    // GENERAL
+    // ==================================================
+
+    general: {
+
+        menuBackgroundMode: {
+            label: 'Menu background',
+            description:
+                'Select an animated or static background. ' +
+                'Automatic mode respects the system preference ' +
+                'for reduced motion.'
+        }
+    },
+
+
+    // ==================================================
+    // GRAPHICS
+    // ==================================================
 
     graphics: {
 
@@ -151,6 +176,11 @@ export default {
         }
     },
 
+
+    // ==================================================
+    // CAMERA
+    // ==================================================
+
     camera: {
 
         cameraZoom: {
@@ -173,6 +203,11 @@ export default {
                 'Additional terrain loaded outside the screen.'
         }
     },
+
+
+    // ==================================================
+    // PARTICLES
+    // ==================================================
 
     particles: {
 
@@ -261,7 +296,8 @@ export default {
 
         streamRate: {
             label: 'Flow rate',
-            description: 'Particles emitted per second.'
+            description:
+                'Particles emitted per second.'
         },
 
         streamSpeed: {
@@ -280,6 +316,11 @@ export default {
                 'Smooths particle movement between physics steps.'
         }
     },
+
+
+    // ==================================================
+    // SOUND
+    // ==================================================
 
     sound: {
 
@@ -317,6 +358,26 @@ export default {
                 'Changes the music according to danger during gameplay.'
         },
 
+        menuMusicEnabled: {
+            label: 'Menu music',
+            description:
+                'Plays ambient music in the main menu.'
+        },
+
+        menuMusicVolume: {
+            label: 'Menu music volume'
+        },
+
+        menuSfxEnabled: {
+            label: 'Menu sound effects',
+            description:
+                'Plays sound effects when navigating the main menu interface.'
+        },
+
+        menuSfxVolume: {
+            label: 'Menu sound effects volume'
+        },
+
         caveReverb: {
             label: 'Cave reverb',
             description:
@@ -339,28 +400,13 @@ export default {
             label: 'Simultaneous sounds',
             description:
                 'Maximum number of simultaneous sounds.'
-        },
-
-            menuMusicEnabled: {
-            label: 'Menu music',
-            description:
-                'Plays ambient music in the main menu.'
-        },
-
-        menuMusicVolume: {
-            label: 'Menu music volume'
-        },
-
-        menuSfxEnabled: {
-            label: 'Menu sound effects',
-            description:
-                'Plays sound effects when navigating the main menu interface.'
-        },
-
-        menuSfxVolume: {
-            label: 'Menu sound effects volume'
-        },
+        }
     },
+
+
+    // ==================================================
+    // EFFECTS
+    // ==================================================
 
     effects: {
 
@@ -385,7 +431,18 @@ export default {
         }
     },
 
+
+    // ==================================================
+    // SELECT OPTIONS
+    // ==================================================
+
     options: {
+
+        background: {
+            auto: 'Automatic',
+            video: 'Animated',
+            static: 'Static'
+        },
 
         fps: {
             vsync: 'V-Sync (monitor refresh rate)',
@@ -454,6 +511,11 @@ export default {
             high: '48'
         }
     },
+
+
+    // ==================================================
+    // CONTROLS
+    // ==================================================
 
     controls: {
 

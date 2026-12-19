@@ -1,5 +1,8 @@
 import settingsTranslations from './settings/es.js';
+import toolsTranslations from './tools/es.js';
+
 export default {
+
     menu: {
         play: 'Jugar',
         settings: 'Opciones',
@@ -17,7 +20,7 @@ export default {
         music: 'Música',
         projectDescription: 'Proyecto independiente de exploración y simulación de elementos.',
         indieProject: 'Proyecto independiente',
-        reload: 'Recargar página',
+        reload: 'Recargar página'
     },
 
     hud: {
@@ -28,7 +31,7 @@ export default {
         chunks: 'chunks',
         proceduralWorld: 'Mundo procedural',
         seed: 'Semilla',
-        chunkCount: '{count} chunks',
+        chunkCount: '{count} chunks'
     },
 
     controls: {
@@ -43,10 +46,10 @@ export default {
         pause: 'Esc: menú'
     },
 
-   weapons: {
-    shotgun: 'Escopeta',
-    ar15: 'AR-15',
-    toggle: 'Cambiar arma (X)'
+    weapons: {
+        shotgun: 'Escopeta',
+        ar15: 'AR-15',
+        toggle: 'Cambiar arma (X)'
     },
 
     death: {
@@ -56,15 +59,17 @@ export default {
     },
 
     audio: {
-    sound: 'Sonido',
-    enabled: 'Activado',
-    disabled: 'Desactivado',
-    toggleSound: 'Sonido (N)'
+        sound: 'Sonido',
+        enabled: 'Activado',
+        disabled: 'Desactivado',
+        toggleSound: 'Sonido (N)'
     },
 
     accessibility: {
         game: 'Juego de exploración de cuevas'
     },
 
-    settings: settingsTranslations
+    settings: settingsTranslations,
+
+    tools: toolsTranslations
 };

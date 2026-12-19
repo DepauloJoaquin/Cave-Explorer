@@ -1,5 +1,8 @@
 import settingsTranslations from './settings/en.js';
+import toolsTranslations from './tools/en.js';
+
 export default {
+
     menu: {
         play: 'Play',
         settings: 'Settings',
@@ -17,7 +20,7 @@ export default {
         music: 'Music',
         projectDescription: 'Independent exploration and element simulation project.',
         indieProject: 'Independent project',
-        reload: 'Reload page',
+        reload: 'Reload page'
     },
 
     hud: {
@@ -28,7 +31,7 @@ export default {
         chunks: 'chunks',
         proceduralWorld: 'Procedural world',
         seed: 'Seed',
-        chunkCount: '{count} chunks',
+        chunkCount: '{count} chunks'
     },
 
     controls: {
@@ -44,9 +47,9 @@ export default {
     },
 
     weapons: {
-    shotgun: 'Shotgun',
-    ar15: 'AR-15',
-    toggle: 'Switch weapon (X)'
+        shotgun: 'Shotgun',
+        ar15: 'AR-15',
+        toggle: 'Switch weapon (X)'
     },
 
     death: {
@@ -56,10 +59,10 @@ export default {
     },
 
     audio: {
-    sound: 'Sound',
-    enabled: 'ON',
-    disabled: 'OFF',
-    toggleSound: 'Sound (N)'
+        sound: 'Sound',
+        enabled: 'ON',
+        disabled: 'OFF',
+        toggleSound: 'Sound (N)'
     },
 
     accessibility: {
@@ -67,4 +70,6 @@ export default {
     },
 
     settings: settingsTranslations,
+
+    tools: toolsTranslations
 };
