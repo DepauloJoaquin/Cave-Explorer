@@ -27,7 +27,6 @@ import {
 // ==================================================
 
 const DEFAULT_SLOTS = [
-
     'element:lava',
     'element:water',
     'explosion',
@@ -40,14 +39,10 @@ const DEFAULT_SLOTS = [
     'erase'
 ];
 
-
 const KEYS = [
-
     '1', '2', '3', '4', '5',
-
     '6', '7', '8', '9', '0'
 ];
-
 
 const STORAGE_KEY = 'cave-explorer-hotbar';
 
@@ -61,11 +56,9 @@ export class Hotbar {
     constructor(root, toolController) {
 
         // Compatibilidad temporal con ToolPanel.
+
         this.controller =
-
-            toolController.controller
-
-            ?? toolController;
+            toolController.controller ?? toolController;
 
         this.slots = this.load();
 
@@ -83,13 +76,11 @@ export class Hotbar {
 
         this.unsubscribeController =
             this.controller.subscribe(
-
                 event => this.handleControllerChange(event)
             );
 
         this.unsubscribeLanguage =
             onLanguageChange(
-
                 () => this.refreshLanguage()
             );
     }
@@ -107,7 +98,18 @@ export class Hotbar {
 
         bar.innerHTML = `
 
-            <div class="hotbar-active-name"></div>
+            <div class="hotbar-active-name">
+
+                <span class="hotbar-current-tool"></span>
+
+                <span
+                    class="hotbar-active-divider"
+                    aria-hidden="true"
+                ></span>
+
+                <span class="hotbar-brush-size"></span>
+
+            </div>
 
             <div class="hotbar-slots"></div>
 
@@ -124,7 +126,11 @@ export class Hotbar {
         );
 
         this.activeName = bar.querySelector(
-            '.hotbar-active-name'
+            '.hotbar-current-tool'
+        );
+
+        this.brushSize = bar.querySelector(
+            '.hotbar-brush-size'
         );
 
         this.hint = bar.querySelector(
@@ -140,10 +146,8 @@ export class Hotbar {
     bindEvents() {
 
         const options = {
-
             signal: this.abortController.signal
         };
-
 
         window.addEventListener(
 
@@ -152,28 +156,22 @@ export class Hotbar {
             event => {
 
                 if (!this.canHandleShortcut(event)) {
-
                     return;
                 }
 
                 const match =
-
                     /^Digit(\d)$/.exec(event.code);
 
                 if (!match) return;
 
-                const index =
-
-                    KEYS.indexOf(match[1]);
+                const index = KEYS.indexOf(match[1]);
 
                 if (index < 0) return;
 
                 if (event.shiftKey) {
 
                     this.assign(
-
                         index,
-
                         this.controller.active
                     );
 
@@ -188,23 +186,19 @@ export class Hotbar {
             options
         );
 
-
         this.slotsEl.addEventListener(
 
             'click',
 
             event => {
 
-                const button =
-
-                    event.target.closest?.(
-                        '.hotbar-slot'
-                    );
+                const button = event.target.closest?.(
+                    '.hotbar-slot'
+                );
 
                 if (!button) return;
 
                 this.use(
-
                     Number(button.dataset.index)
                 );
             },
@@ -216,34 +210,37 @@ export class Hotbar {
 
     canHandleShortcut(event) {
 
-        if (
-            getAppState() !== AppState.PLAYING
-        ) return false;
+        if (!this.canInteract()) return false;
 
         if (
-
             event.repeat ||
-
             event.ctrlKey ||
-
             event.altKey ||
-
             event.metaKey
-
-        ) return false;
+        ) {
+            return false;
+        }
 
         if (
-
             event.target instanceof HTMLElement &&
-
             event.target.closest(
-
                 'input, select, textarea, [contenteditable]'
             )
-
-        ) return false;
+        ) {
+            return false;
+        }
 
         return true;
+    }
+
+
+    canInteract() {
+
+        return getAppState() === AppState.PLAYING
+
+            && !document.body.classList.contains(
+                'cinematic-mode'
+            );
     }
 
 
@@ -253,11 +250,19 @@ export class Hotbar {
 
     handleControllerChange(event) {
 
-        if (
-            event.type === ToolChangeType.SELECTION
-        ) {
+        switch (event.type) {
 
-            this.sync(event.current);
+            case ToolChangeType.SELECTION:
+
+                this.sync(event.current);
+
+                break;
+
+            case ToolChangeType.RADIUS:
+
+                this.syncRadius(event.current);
+
+                break;
         }
     }
 
@@ -273,7 +278,6 @@ export class Hotbar {
         try {
 
             saved = JSON.parse(
-
                 localStorage.getItem(STORAGE_KEY)
             );
 
@@ -285,18 +289,14 @@ export class Hotbar {
         return DEFAULT_SLOTS.map((id, index) => {
 
             const savedId = Array.isArray(saved)
-
                 ? saved[index]
-
                 : null;
 
             return TOOLS.find(
-
                 tool => tool.id === savedId
             )
 
             ?? TOOLS.find(
-
                 tool => tool.id === id
             )
 
@@ -314,9 +314,7 @@ export class Hotbar {
                 STORAGE_KEY,
 
                 JSON.stringify(
-
                     this.slots.map(
-
                         tool => tool?.id ?? null
                     )
                 )
@@ -324,7 +322,7 @@ export class Hotbar {
 
         } catch {
 
-            // Storage unavailable.
+            // El almacenamiento puede no estar disponible.
         }
     }
 
@@ -336,7 +334,6 @@ export class Hotbar {
     getSlot(index) {
 
         if (!this.isValidIndex(index)) {
-
             return null;
         }
 
@@ -353,9 +350,7 @@ export class Hotbar {
     isValidIndex(index) {
 
         return Number.isInteger(index)
-
             && index >= 0
-
             && index < this.slots.length;
     }
 
@@ -386,9 +381,7 @@ export class Hotbar {
             button.dataset.hover = 'on';
 
             button.style.setProperty(
-
                 '--slot-color',
-
                 tool?.color ?? '#304751'
             );
 
@@ -403,15 +396,11 @@ export class Hotbar {
             `;
 
             button.querySelector(
-
                 '.hotbar-key'
-
             ).textContent = KEYS[index];
 
             button.querySelector(
-
                 '.hotbar-icon'
-
             ).textContent = tool?.icon ?? '';
 
             this.slotsEl.appendChild(button);
@@ -422,11 +411,13 @@ export class Hotbar {
         this.refreshLanguage();
 
         this.sync(this.controller.active);
+
+        this.syncRadius(this.controller.radius);
     }
 
 
     // ==================================================
-    // SLOT RENDERING
+    // INDIVIDUAL SLOT RENDERING
     // ==================================================
 
     renderSlot(index) {
@@ -438,16 +429,12 @@ export class Hotbar {
         const tool = this.slots[index];
 
         button.style.setProperty(
-
             '--slot-color',
-
             tool?.color ?? '#304751'
         );
 
         button.querySelector(
-
             '.hotbar-icon'
-
         ).textContent = tool?.icon ?? '';
 
         this.refreshSlotLanguage(index);
@@ -463,7 +450,6 @@ export class Hotbar {
     refreshLanguage() {
 
         this.hint.textContent =
-
             toolText('hotbarHint');
 
         this.buttons.forEach((button, index) => {
@@ -472,8 +458,12 @@ export class Hotbar {
         });
 
         this.activeName.textContent =
-
             getToolName(this.controller.active);
+
+        this.syncRadius(this.controller.radius);
+
+        this.brushSize.title =
+            toolText('brush');
     }
 
 
@@ -488,9 +478,7 @@ export class Hotbar {
         const name = getToolName(tool);
 
         button.querySelector(
-
             '.hotbar-name'
-
         ).textContent = getShortToolName(tool);
 
         button.title = tool
@@ -500,9 +488,7 @@ export class Hotbar {
             : `${toolText('empty')} (Shift + ${KEYS[index]} ${toolText('assign')})`;
 
         button.setAttribute(
-
             'aria-label',
-
             button.title
         );
     }
@@ -514,12 +500,9 @@ export class Hotbar {
 
     use(index) {
 
-        if (
-            getAppState() !== AppState.PLAYING
-        ) return false;
+        if (!this.canInteract()) return false;
 
         if (!this.isValidIndex(index)) {
-
             return false;
         }
 
@@ -528,7 +511,6 @@ export class Hotbar {
         if (!tool) return false;
 
         const selected =
-
             this.controller.select(tool);
 
         if (!selected) return false;
@@ -541,9 +523,7 @@ export class Hotbar {
 
     assign(index, tool) {
 
-        if (
-            getAppState() !== AppState.PLAYING
-        ) return false;
+        if (!this.canInteract()) return false;
 
         return this.setSlot(index, tool);
     }
@@ -552,14 +532,12 @@ export class Hotbar {
     setSlot(index, tool) {
 
         if (!this.isValidIndex(index)) {
-
             return false;
         }
 
         if (!tool) return false;
 
         const registeredTool =
-
             this.controller.getToolById(tool.id);
 
         if (!registeredTool) return false;
@@ -575,18 +553,13 @@ export class Hotbar {
         this.pulse(index);
 
         sound.play('ui_save', {
-
             pitch: 0.9 + index * 0.025
         });
 
         this.notify({
-
             type: 'slot-changed',
-
             index,
-
             current: registeredTool,
-
             previous
         });
 
@@ -612,13 +585,15 @@ export class Hotbar {
     }
 
 
+    // ==================================================
+    // ACTIVE TOOL SYNCHRONIZATION
+    // ==================================================
+
     sync(tool = this.controller.active) {
 
         const name = getToolName(tool);
 
-        if (
-            this.activeName.textContent !== name
-        ) {
+        if (this.activeName.textContent !== name) {
 
             this.activeName.textContent = name;
         }
@@ -640,23 +615,39 @@ export class Hotbar {
         if (!button) return;
 
         const active =
-
             Boolean(tool) &&
-
             this.slots[index]?.id === tool.id;
 
         button.classList.toggle(
-
             'active',
-
             active
         );
 
         button.setAttribute(
-
             'aria-pressed',
-
             String(active)
+        );
+    }
+
+
+    // ==================================================
+    // BRUSH RADIUS SYNCHRONIZATION
+    // ==================================================
+
+    syncRadius(radius = this.controller.radius) {
+
+        if (!Number.isFinite(radius)) return;
+
+        const text = `${Math.round(radius)}px`;
+
+        if (this.brushSize.textContent !== text) {
+
+            this.brushSize.textContent = text;
+        }
+
+        this.brushSize.setAttribute(
+            'aria-label',
+            `${toolText('brush')}: ${text}`
         );
     }
 
@@ -670,7 +661,6 @@ export class Hotbar {
         if (typeof listener !== 'function') {
 
             throw new TypeError(
-
                 'Hotbar listener must be a function.'
             );
         }

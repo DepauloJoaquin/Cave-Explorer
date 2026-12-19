@@ -2,8 +2,7 @@
    CAVE EXPLORER - EXPLORATION HUD
    ================================================== */
 
-.exploration-hud {
-
+:root {
     --exploration-bg: #0c151ee8;
     --exploration-surface: #14222c;
     --exploration-hover: #20343d;
@@ -17,21 +16,257 @@
     --exploration-hot: #ffb347;
     --exploration-extreme: #ff6259;
 
-    position: fixed;
+    --exploration-slot-width: 64px;
+    --exploration-slot-height: 72px;
+    --exploration-slot-gap: 5px;
 
-    inset: 0;
-
-    z-index: 31;
-
-    pointer-events: none;
-
-    user-select: none;
+    --exploration-hotbar-width: calc(
+        10 * var(--exploration-slot-width) +
+        9 * var(--exploration-slot-gap) +
+        16px
+    );
 }
 
 
-.exploration-hud [hidden] {
+/* ==================================================
+   HUD ROOT
+   ================================================== */
 
+.exploration-hud {
+    position: fixed;
+    inset: 0;
+    z-index: 31;
+
+    pointer-events: none;
+    user-select: none;
+}
+
+.exploration-hud [hidden] {
     display: none !important;
+}
+
+
+/* ==================================================
+   PLAYER VITALS
+   ================================================== */
+
+body .vitals {
+    width: 290px;
+    padding: 16px;
+    gap: 14px;
+
+    background: var(--exploration-bg);
+
+    border: 1px solid var(--exploration-border);
+    border-radius: 8px;
+
+    box-shadow: 0 8px 24px #0004;
+}
+
+body .vital-row {
+    gap: 10px;
+}
+
+body .vital-icon {
+    color: var(--exploration-accent);
+
+    font-size: 21px;
+    font-weight: 800;
+}
+
+body .health-bar {
+    height: 16px;
+
+    background: #080d15;
+
+    border: 1px solid var(--exploration-border);
+    border-radius: 4px;
+}
+
+body .health-text {
+    width: 38px;
+
+    color: var(--exploration-text);
+
+    font-size: 19px;
+    font-weight: 800;
+
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+body .health-fill {
+    background: linear-gradient(
+        90deg,
+        #579f92,
+        #9ad8d1
+    );
+}
+
+body .health-fill.mid {
+    background: linear-gradient(
+        90deg,
+        #b98c40,
+        #e5bd68
+    );
+}
+
+body .health-fill.low {
+    background: linear-gradient(
+        90deg,
+        #a73c43,
+        #ed7777
+    );
+}
+
+
+/* ==================================================
+   PLAYER STATISTICS
+   ================================================== */
+
+body .vital-stats {
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, 1fr)
+        minmax(0, 1fr);
+
+    align-items: stretch;
+
+    gap: 8px;
+
+    padding-top: 12px;
+
+    border-top: 1px solid var(--exploration-border);
+}
+
+.vital-stats > .divider {
+    display: none;
+}
+
+.vital-stats > span:not(.divider) {
+    display: block;
+
+    min-width: 0;
+    padding: 10px 12px;
+
+    background: #14222c88;
+
+    border: 1px solid #30475166;
+    border-radius: 5px;
+
+    color: var(--exploration-muted);
+
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.vital-stats > span:not(.divider) > span {
+    display: block;
+
+    margin-bottom: 5px;
+
+    color: var(--exploration-muted);
+
+    font-size: 9px;
+    font-weight: 650;
+
+    text-transform: uppercase;
+    letter-spacing: .08em;
+}
+
+body .vital-stats b {
+    margin: 0;
+
+    color: var(--exploration-text);
+
+    font-size: 23px;
+    font-weight: 750;
+
+    line-height: 1.2;
+}
+
+
+/* ==================================================
+   EQUIPMENT
+   ================================================== */
+
+body .vital-stats .sound-toggle {
+    width: 100%;
+
+    min-width: 0;
+    min-height: 32px;
+
+    padding: 7px 9px;
+
+    background: var(--exploration-surface);
+
+    border: 1px solid var(--exploration-border);
+    border-radius: 5px;
+
+    font-size: 11px;
+    font-weight: 700;
+
+    text-align: center;
+}
+
+body #gun-toggle {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+body #sound-toggle {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+body .vital-stats .sound-toggle:hover {
+    background: var(--exploration-hover);
+
+    border-color: var(--exploration-accent);
+}
+
+
+/* ==================================================
+   TECHNICAL INFORMATION
+   ================================================== */
+
+/*
+   Ocultar coordenadas, chunks y seed durante
+   el gameplay normal.
+
+   Se recuperan cuando el panel F9 está abierto.
+*/
+
+body:not(
+    :has(.exploration-debug:not([hidden]))
+) .coordinates > :not(.fps):not(.fps-gen) {
+    display: none;
+}
+
+body:not(
+    :has(.exploration-debug:not([hidden]))
+) .coordinates:has(#fps[hidden]) {
+    display: none;
+}
+
+body:not(
+    :has(.exploration-debug:not([hidden]))
+) .corner-label {
+    display: none;
+}
+
+body .coordinates {
+    background: var(--exploration-bg);
+
+    border-color: var(--exploration-border);
+
+    font-size: 11px;
+}
+
+body .fps {
+    font-size: 12px;
+    font-weight: 750;
 }
 
 
@@ -40,27 +275,25 @@
    ================================================== */
 
 .exploration-probe {
+    --probe-color: var(--exploration-accent);
 
     position: absolute;
 
     top: 82px;
-
     right: 24px;
 
     display: flex;
-
     flex-direction: column;
 
-    gap: 9px;
+    gap: 10px;
 
     width: 220px;
 
-    padding: 13px 15px;
+    padding: 14px 15px;
 
     background: var(--exploration-bg);
 
     border: 1px solid var(--exploration-border);
-
     border-radius: 7px;
 
     color: var(--exploration-text);
@@ -68,23 +301,17 @@
     pointer-events: none;
 }
 
-
 .exploration-probe-header {
-
     display: flex;
-
     align-items: center;
 
     gap: 7px;
 }
 
-
 .exploration-probe-indicator {
-
     flex-shrink: 0;
 
     width: 6px;
-
     height: 6px;
 
     border-radius: 50%;
@@ -92,41 +319,30 @@
     background: var(--probe-color);
 }
 
-
 .exploration-probe-label {
-
     color: var(--exploration-muted);
 
     font-size: 9px;
-
     font-weight: 650;
 
     letter-spacing: .1em;
-
     text-transform: uppercase;
 }
 
-
 .exploration-probe-content {
-
     display: flex;
-
     align-items: center;
-
     justify-content: space-between;
 
     gap: 12px;
 }
 
-
 .exploration-probe-material {
-
     min-width: 0;
 
     color: var(--exploration-text);
 
-    font-size: 12px;
-
+    font-size: 13px;
     font-weight: 550;
 
     line-height: 1.4;
@@ -134,15 +350,12 @@
     overflow-wrap: anywhere;
 }
 
-
 .exploration-probe-temperature {
-
     flex-shrink: 0;
 
     color: var(--probe-color);
 
-    font-size: 14px;
-
+    font-size: 16px;
     font-weight: 750;
 
     font-variant-numeric: tabular-nums;
@@ -155,33 +368,187 @@
    TEMPERATURE STATES
    ================================================== */
 
-.exploration-probe {
-
-    --probe-color: var(--exploration-accent);
-}
-
-
 .exploration-probe[data-temperature="normal"] {
-
     --probe-color: var(--exploration-accent);
 }
-
 
 .exploration-probe[data-temperature="cold"] {
-
     --probe-color: var(--exploration-cold);
 }
 
-
 .exploration-probe[data-temperature="hot"] {
-
     --probe-color: var(--exploration-hot);
 }
 
-
 .exploration-probe[data-temperature="extreme"] {
-
     --probe-color: var(--exploration-extreme);
+}
+
+
+/* ==================================================
+   HOTBAR
+   ================================================== */
+
+body .hotbar {
+    bottom: 24px;
+
+    gap: 10px;
+}
+
+
+/* Active ability and brush size */
+
+body .hotbar-active-name {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: 12px;
+
+    min-height: 30px;
+
+    padding: 7px 14px;
+
+    background: var(--exploration-bg);
+
+    border: 1px solid var(--exploration-border);
+    border-radius: 5px;
+
+    color: var(--exploration-accent);
+}
+
+.hotbar-current-tool {
+    color: var(--exploration-text);
+
+    font-size: 12px;
+    font-weight: 750;
+
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.hotbar-active-divider {
+    width: 1px;
+    height: 15px;
+
+    background: var(--exploration-border);
+}
+
+.hotbar-brush-size {
+    color: var(--exploration-muted);
+
+    font-size: 11px;
+    font-weight: 600;
+
+    font-variant-numeric: tabular-nums;
+
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+
+/* Slot container */
+
+body .hotbar-slots {
+    gap: var(--exploration-slot-gap);
+
+    padding: 7px;
+
+    background: var(--exploration-bg);
+
+    border-color: var(--exploration-border);
+    border-radius: 8px;
+}
+
+
+/* Individual slots */
+
+body .hotbar-slot {
+    flex-shrink: 0;
+
+    width: var(--exploration-slot-width);
+    height: var(--exploration-slot-height);
+
+    gap: 7px;
+
+    padding: 13px 4px 6px;
+
+    background: var(--exploration-surface);
+
+    border: 1px solid var(--exploration-border);
+    border-radius: 5px;
+
+    transition:
+        background 120ms,
+        border-color 120ms,
+        transform 120ms;
+}
+
+body .hotbar-slot:hover {
+    background: var(--exploration-hover);
+
+    border-color: var(--slot-color);
+}
+
+body .hotbar-slot.active {
+    background: color-mix(
+        in srgb,
+        var(--slot-color) 16%,
+        var(--exploration-surface)
+    );
+
+    border-color: var(--slot-color);
+
+    color: var(--exploration-text);
+
+    box-shadow: 0 3px 0 var(--slot-color);
+
+    transform: translateY(-3px);
+}
+
+
+/* Slot keyboard shortcut */
+
+body .hotbar-key {
+    top: 5px;
+    left: 6px;
+
+    color: var(--exploration-muted);
+
+    font-size: 10px;
+    font-weight: 750;
+}
+
+
+/* Slot icon */
+
+body .hotbar-icon {
+    width: 29px;
+    height: 29px;
+
+    border-radius: 5px;
+
+    font-size: 17px;
+}
+
+
+/* Slot label */
+
+body .hotbar-name {
+    width: 100%;
+    max-width: 100%;
+
+    color: inherit;
+
+    font-size: 10px;
+    font-weight: 550;
+
+    text-align: center;
+}
+
+body .hotbar-hint {
+    display: none;
 }
 
 
@@ -190,28 +557,27 @@
    ================================================== */
 
 .exploration-inventory-access {
-
     position: absolute;
 
-    right: 24px;
+    left: calc(
+        50% +
+        var(--exploration-hotbar-width) / 2 +
+        12px
+    );
 
-    bottom: 46px;
+    bottom: 24px;
 
     pointer-events: auto;
 }
 
-
 .exploration-inventory-access
 .exploration-inventory-header {
-
     display: flex;
 
     align-items: center;
-
     justify-content: center;
 
     padding: 0;
-
     gap: 0;
 
     background: transparent;
@@ -219,55 +585,68 @@
     border: 0;
 }
 
-
-/* Reutiliza el botón creado por GameRuntime. */
-
 .exploration-inventory-access button {
-
     display: flex;
 
-    align-items: center;
+    flex-direction: column;
 
+    align-items: center;
     justify-content: center;
 
-    gap: 10px;
+    gap: 8px;
 
-    min-height: 44px;
+    width: 112px;
+    height: calc(
+        var(--exploration-slot-height) + 16px
+    );
 
-    padding: 12px 18px;
+    padding: 10px 8px;
 
     background: var(--exploration-bg);
 
     border: 1px solid var(--exploration-border);
-
-    border-radius: 7px;
+    border-radius: 8px;
 
     color: var(--exploration-accent);
 
     font: inherit;
 
-    font-size: 12px;
-
+    font-size: 11px;
     font-weight: 650;
-
-    letter-spacing: .035em;
 
     white-space: nowrap;
 
     cursor: pointer;
 
     transition:
-
         background 120ms,
-
         border-color 120ms,
-
         color 120ms;
 }
 
 
-.exploration-inventory-access button:hover {
+/* Inventory symbol */
 
+.exploration-inventory-access button::before {
+    content: '▦';
+
+    display: grid;
+    place-items: center;
+
+    width: 29px;
+    height: 29px;
+
+    background: var(--exploration-surface);
+
+    border: 1px solid var(--exploration-border);
+    border-radius: 5px;
+
+    color: var(--exploration-accent);
+
+    font-size: 20px;
+}
+
+.exploration-inventory-access button:hover {
     background: var(--exploration-hover);
 
     border-color: var(--exploration-accent);
@@ -275,9 +654,7 @@
     color: var(--exploration-text);
 }
 
-
 .exploration-inventory-access button:active {
-
     background: var(--exploration-surface);
 }
 
@@ -287,15 +664,12 @@
    ================================================== */
 
 .exploration-debug {
-
     position: absolute;
 
     top: 175px;
-
     right: 24px;
 
     display: flex;
-
     flex-direction: column;
 
     width: 250px;
@@ -305,7 +679,6 @@
     background: var(--exploration-bg);
 
     border: 1px solid var(--exploration-border);
-
     border-radius: 8px;
 
     color: var(--exploration-text);
@@ -313,13 +686,10 @@
     pointer-events: auto;
 }
 
-
 .exploration-debug-header {
-
     display: flex;
 
     align-items: center;
-
     justify-content: space-between;
 
     gap: 10px;
@@ -329,41 +699,31 @@
     border-bottom: 1px solid var(--exploration-border);
 }
 
-
 .exploration-debug-title {
-
     color: var(--exploration-text);
 
     font-size: 10px;
-
     font-weight: 750;
 
     text-transform: uppercase;
-
     letter-spacing: .12em;
 }
 
-
 .exploration-debug-key {
-
     padding: 3px 6px;
 
     background: var(--exploration-surface);
 
     border: 1px solid var(--exploration-border);
-
     border-radius: 3px;
 
     color: var(--exploration-muted);
 
     font-size: 10px;
-
     font-weight: 650;
 }
 
-
 .exploration-debug-controls {
-
     display: flex;
 
     flex-direction: column;
@@ -375,11 +735,10 @@
 
 
 /* ==================================================
-   DEBUG TOGGLE
+   DEBUG TOGGLES
    ================================================== */
 
 .exploration-debug-toggle {
-
     display: flex;
 
     align-items: center;
@@ -387,7 +746,6 @@
     gap: 9px;
 
     width: 100%;
-
     min-height: 38px;
 
     padding: 7px;
@@ -395,7 +753,6 @@
     background: var(--exploration-surface);
 
     border: 1px solid var(--exploration-border);
-
     border-radius: 5px;
 
     color: var(--exploration-text);
@@ -405,38 +762,27 @@
     cursor: pointer;
 
     transition:
-
         border-color 120ms,
-
         background 120ms;
 }
 
-
 .exploration-debug-toggle:hover {
-
     background: var(--exploration-hover);
 
     border-color: var(--debug-color);
 }
 
-
 .exploration-debug-toggle.active {
-
     border-color: var(--debug-color);
 
     background: color-mix(
-
         in srgb,
-
         var(--debug-color) 8%,
-
         var(--exploration-surface)
     );
 }
 
-
 .exploration-debug-shortcut {
-
     display: grid;
 
     place-items: center;
@@ -444,7 +790,6 @@
     flex-shrink: 0;
 
     width: 22px;
-
     height: 22px;
 
     border-radius: 4px;
@@ -454,13 +799,10 @@
     color: #080d15;
 
     font-size: 11px;
-
     font-weight: 800;
 }
 
-
 .exploration-debug-name {
-
     flex: 1;
 
     min-width: 0;
@@ -472,19 +814,12 @@
     line-height: 1.35;
 }
 
-
-/* ==================================================
-   DEBUG TOGGLE INDICATOR
-   ================================================== */
-
 .exploration-debug-state {
-
     position: relative;
 
     flex-shrink: 0;
 
     width: 27px;
-
     height: 15px;
 
     border-radius: 20px;
@@ -492,17 +827,13 @@
     background: var(--exploration-border);
 }
 
-
 .exploration-debug-state::after {
-
     position: absolute;
 
     top: 2px;
-
     left: 2px;
 
     width: 11px;
-
     height: 11px;
 
     border-radius: 50%;
@@ -512,23 +843,17 @@
     content: '';
 
     transition:
-
         transform 120ms,
-
         background 120ms;
 }
 
-
 .exploration-debug-toggle.active
 .exploration-debug-state {
-
     background: var(--debug-color);
 }
 
-
 .exploration-debug-toggle.active
 .exploration-debug-state::after {
-
     transform: translateX(12px);
 
     background: #080d15;
@@ -536,33 +861,26 @@
 
 
 /* ==================================================
-   EXISTING HUD ADJUSTMENTS
+   SECONDARY HUD
    ================================================== */
 
-/* Los controles completos están en el menú principal. */
-
-.help {
-
+body .help {
     display: none;
 }
 
-
-/* Reducir información secundaria durante la exploración. */
-
-.corner-label {
-
-    opacity: .5;
+body .corner-label {
+    opacity: .65;
 }
 
 
 /* ==================================================
-   KEYBOARD ACCESSIBILITY
+   ACCESSIBILITY
    ================================================== */
 
 .exploration-inventory-access button:focus-visible,
-
-.exploration-debug-toggle:focus-visible {
-
+.exploration-debug-toggle:focus-visible,
+.hotbar-slot:focus-visible,
+.vital-stats button:focus-visible {
     outline: 2px solid var(--exploration-accent);
 
     outline-offset: 3px;
@@ -574,9 +892,7 @@
    ================================================== */
 
 body.cinematic-mode .exploration-hud,
-
 body.cinematic-mode .exploration-hud * {
-
     visibility: hidden !important;
 
     pointer-events: none !important;
@@ -584,42 +900,97 @@ body.cinematic-mode .exploration-hud * {
 
 
 /* ==================================================
-   RESPONSIVE
+   RESPONSIVE - SMALL DESKTOP
    ================================================== */
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
 
-    .exploration-inventory-access {
-
-        right: 16px;
-
-        bottom: 115px;
+    :root {
+        --exploration-slot-width: 52px;
+        --exploration-slot-height: 62px;
     }
 
+    body .hotbar-icon {
+        width: 25px;
+        height: 25px;
+
+        font-size: 14px;
+    }
+
+    body .hotbar-name {
+        font-size: 9px;
+    }
+
+    .exploration-inventory-access button {
+        width: 100px;
+    }
 
     .exploration-probe {
-
-        right: 16px;
-
         width: 195px;
+        right: 16px;
     }
 
-
     .exploration-debug {
-
-        right: 16px;
-
         width: 225px;
+        right: 16px;
     }
 }
 
 
-@media (max-width: 800px) {
+/* ==================================================
+   RESPONSIVE - TABLET
+   ================================================== */
+
+@media (max-width: 850px) {
+
+    :root {
+        --exploration-slot-width: 44px;
+        --exploration-slot-height: 56px;
+        --exploration-slot-gap: 3px;
+    }
+
+    body .vitals {
+        top: 64px;
+        left: 12px;
+
+        width: 220px;
+
+        padding: 12px;
+
+        gap: 10px;
+    }
+
+    body .health-text {
+        font-size: 16px;
+    }
+
+    body .health-bar {
+        height: 13px;
+    }
+
+    .vital-stats > span:not(.divider) {
+        padding: 8px;
+    }
+
+    body .vital-stats b {
+        font-size: 19px;
+    }
+
+    body .hotbar {
+        bottom: 18px;
+    }
+
+    body .hotbar-icon {
+        width: 22px;
+        height: 22px;
+    }
+
+    body .hotbar-name {
+        font-size: 8px;
+    }
 
     .exploration-probe {
-
         top: 64px;
-
         right: 12px;
 
         width: 175px;
@@ -627,59 +998,108 @@ body.cinematic-mode .exploration-hud * {
         padding: 10px;
     }
 
+    .exploration-probe-temperature {
+        font-size: 13px;
+    }
 
     .exploration-debug {
-
         top: 155px;
-
         right: 12px;
 
         width: 215px;
     }
 
-
     .exploration-inventory-access {
+        left: auto;
 
         right: 12px;
 
-        bottom: 100px;
+        bottom: 115px;
     }
 
-
     .exploration-inventory-access button {
+        flex-direction: row;
 
-        min-height: 36px;
+        width: auto;
+        height: 38px;
 
-        padding: 9px 12px;
+        padding: 8px 12px;
 
-        font-size: 11px;
+        font-size: 10px;
+    }
+
+    .exploration-inventory-access button::before {
+        width: 21px;
+        height: 21px;
+
+        font-size: 14px;
     }
 }
 
 
-@media (max-width: 480px) {
+/* ==================================================
+   RESPONSIVE - NARROW SCREENS
+   ================================================== */
+
+@media (max-width: 550px) {
+
+    :root {
+        --exploration-slot-width: 36px;
+        --exploration-slot-height: 45px;
+        --exploration-slot-gap: 3px;
+    }
+
+    body .hotbar {
+        max-width: calc(100vw - 16px);
+
+        bottom: 12px;
+    }
+
+    body .hotbar-slots {
+        max-width: 100%;
+
+        overflow-x: auto;
+    }
+
+    body .hotbar-name {
+        display: none;
+    }
+
+    body .hotbar-icon {
+        width: 22px;
+        height: 22px;
+
+        font-size: 12px;
+    }
+
+    body .vitals {
+        width: 185px;
+    }
+
+    body .vital-stats b {
+        font-size: 17px;
+    }
 
     .exploration-probe {
-
-        top: 170px;
+        top: 200px;
 
         width: 155px;
     }
 
+    .exploration-probe-material {
+        font-size: 11px;
+    }
 
     .exploration-debug {
+        top: 275px;
 
-        top: 250px;
-
-        max-height: calc(100dvh - 365px);
+        max-height: calc(100dvh - 400px);
 
         overflow-y: auto;
     }
 
-
-    .exploration-probe-temperature {
-
-        font-size: 12px;
+    .exploration-inventory-access {
+        bottom: 108px;
     }
 }
 
@@ -690,12 +1110,18 @@ body.cinematic-mode .exploration-hud * {
 
 @media (prefers-reduced-motion: reduce) {
 
+    body .hotbar-slot,
     .exploration-inventory-access button,
-
     .exploration-debug-toggle,
-
     .exploration-debug-state::after {
-
         transition: none;
+    }
+
+    body .hotbar-slot.pulse {
+        animation: none;
+    }
+
+    body .hotbar-slot.active {
+        transform: none;
     }
 }
