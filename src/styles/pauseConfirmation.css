@@ -1,0 +1,271 @@
+/* ==================================================
+   PAUSE CONFIRMATION DIALOG
+   ================================================== */
+
+.pause-confirm-overlay {
+
+    position: absolute;
+
+    inset: 0;
+
+    z-index: 20;
+
+    display: grid;
+
+    place-items: center;
+
+    padding: 24px;
+
+    background: rgba(4, 8, 13, 0.78);
+
+    backdrop-filter: blur(8px);
+
+    -webkit-backdrop-filter: blur(8px);
+}
+
+
+.pause-confirm-overlay[hidden] {
+
+    display: none !important;
+}
+
+
+/* ==================================================
+   CONFIRMATION PANEL
+   ================================================== */
+
+.pause-confirm-panel {
+
+    box-sizing: border-box;
+
+    width: min(100%, 460px);
+
+    padding: 32px;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 18px;
+
+    background: #101b24;
+
+    color: #edf1ed;
+
+    border: 1px solid #304751;
+
+    border-radius: 12px;
+
+    box-shadow:
+        0 24px 80px rgba(0, 0, 0, 0.55);
+
+    animation:
+        pause-confirm-enter 180ms ease-out;
+}
+
+
+.pause-confirm-panel .pause-eyebrow {
+
+    color: #9ad8d1;
+
+    font-size: 10px;
+
+    font-weight: 700;
+
+    letter-spacing: 0.18em;
+}
+
+
+.pause-confirm-panel h2 {
+
+    margin: 0;
+
+    font-size: clamp(20px, 3vw, 26px);
+
+    font-weight: 700;
+
+    line-height: 1.25;
+}
+
+
+.pause-confirm-panel p {
+
+    margin: 0;
+
+    color: #91a5af;
+
+    font-size: 14px;
+
+    line-height: 1.65;
+}
+
+
+/* ==================================================
+   ACTIONS
+   ================================================== */
+
+.pause-confirm-actions {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: flex-end;
+
+    flex-wrap: wrap;
+
+    gap: 12px;
+
+    margin-top: 8px;
+
+    padding-top: 20px;
+
+    border-top: 1px solid #304751;
+}
+
+
+.pause-confirm-actions .pause-btn {
+
+    min-height: 42px;
+
+    padding: 10px 18px;
+
+    border-radius: 6px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+
+.pause-btn.danger {
+
+    color: #ffe3df;
+
+    background: #783e3e;
+
+    border: 1px solid #ad6262;
+
+    transition:
+        background 150ms ease,
+        border-color 150ms ease;
+}
+
+
+.pause-btn.danger:hover {
+
+    background: #964c4c;
+
+    border-color: #e08a8a;
+}
+
+
+.pause-btn.danger:focus-visible {
+
+    outline: 2px solid #e08a8a;
+
+    outline-offset: 3px;
+}
+
+
+.pause-confirm-actions .pause-btn:disabled {
+
+    opacity: 0.5;
+
+    cursor: wait;
+}
+
+
+/* ==================================================
+   PAUSE FOOTER
+   ================================================== */
+
+.pause-foot {
+
+    display: flex;
+
+    flex-wrap: wrap;
+
+    align-items: center;
+
+    gap: 12px;
+}
+
+
+.pause-foot [data-act="main-menu"] {
+
+    margin-right: auto;
+
+    color: #d59a95;
+}
+
+
+.pause-foot [data-act="main-menu"]:hover {
+
+    color: #ffe3df;
+
+    border-color: #ad6262;
+}
+
+
+/* ==================================================
+   ANIMATION
+   ================================================== */
+
+@keyframes pause-confirm-enter {
+
+    from {
+
+        opacity: 0;
+
+        transform: translateY(8px) scale(0.98);
+    }
+
+    to {
+
+        opacity: 1;
+
+        transform: translateY(0) scale(1);
+    }
+}
+
+
+/* ==================================================
+   RESPONSIVE
+   ================================================== */
+
+@media (max-width: 600px) {
+
+    .pause-confirm-panel {
+
+        padding: 24px;
+    }
+
+    .pause-confirm-actions {
+
+        flex-direction: column;
+    }
+
+    .pause-confirm-actions .pause-btn {
+
+        width: 100%;
+    }
+
+    .pause-foot [data-act="main-menu"] {
+
+        margin-right: 0;
+    }
+}
+
+
+/* ==================================================
+   ACCESSIBILITY
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .pause-confirm-panel {
+
+        animation: none;
+    }
+}

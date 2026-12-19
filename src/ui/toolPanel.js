@@ -1,176 +1,810 @@
-// Panel de herramientas (arriba a la derecha). Se construye solo a
-// partir de TOOLS y TOOL_GROUPS, así que no hay que tocarlo para sumar
-// herramientas o elementos nuevos.
+import {
+    TOOLS,
+    TOOL_GROUPS
+} from '../tools/tools.js';
 
-import { TOOLS, TOOL_GROUPS } from '../tools/tools.js';
 import { sound } from '../audio/sound.js';
 
+import {
+    AppState,
+    getAppState
+} from '../core/appState.js';
+
+import {
+    onLanguageChange
+} from '../i18n/i18n.js';
+
+import {
+    toolText,
+    getToolName,
+    getToolDescription,
+    getToolGroupName,
+    getDebugLabel,
+    getElementName
+} from '../i18n/toolLocalization.js';
+
+
 export class ToolPanel {
+
     constructor(root) {
-        this.active = TOOLS.find((t) => t.id === 'element:water') ?? TOOLS[0];
+
+        this.active = TOOLS.find(
+            tool => tool.id === 'element:water'
+        ) ?? TOOLS[0];
+
         this.radius = 24;
+
         this.buttons = new Map();
 
-        const panel = document.createElement('aside');
+        this.groupTitles = new Map();
+
+        this.debugButtons = [];
+
+        this.lastProbe = null;
+
+        this.abortController = new AbortController();
+
+        this.build(root);
+
+        this.bindEvents();
+
+        this.select(this.active);
+
+        this.refreshLanguage();
+
+        this.unsubscribeLanguage = onLanguageChange(
+            () => this.refreshLanguage()
+        );
+    }
+
+
+    // ==================================================
+    // BUILD
+    // ==================================================
+
+    build(root) {
+
+        const panel =
+            document.createElement('aside');
+
         panel.className = 'tool-panel';
+
         panel.innerHTML = `
+
             <header class="tool-header">
-                <b>HERRAMIENTAS</b>
-                <button class="tool-collapse" type="button" title="Mostrar u ocultar (T)" data-sound="none" data-hover="on">–</button>
+
+                <b class="tool-title"></b>
+
+                <button
+                    class="tool-collapse"
+                    type="button"
+                    data-sound="none"
+                    data-hover="on"
+                    aria-expanded="true"
+                >−</button>
+
             </header>
+
             <div class="tool-body">
+
                 <div class="tool-active">
+
                     <span class="tool-swatch"></span>
-                    <div><b class="tool-active-name"></b><small class="tool-active-desc"></small></div>
+
+                    <div>
+
+                        <b class="tool-active-name"></b>
+
+                        <small class="tool-active-desc"></small>
+
+                    </div>
+
                 </div>
+
                 <label class="tool-brush">
-                    <span>Pincel</span>
-                    <input type="range" min="8" max="96" step="2" value="${this.radius}">
-                    <output>${this.radius}px</output>
+
+                    <span class="tool-brush-label"></span>
+
+                    <input
+                        type="range"
+                        min="8"
+                        max="96"
+                        step="2"
+                        value="24"
+                    >
+
+                    <output>24px</output>
+
                 </label>
+
                 <div class="tool-groups"></div>
-                <div class="tool-probe"><span class="probe-label">Bajo el cursor</span><b class="probe-value">—</b></div>
-                <p class="tool-hint">Click derecho: disparar · Q/E: cambiar · Rueda: caudal · T: ocultar</p>
+
+                <div class="tool-probe">
+
+                    <span class="probe-label"></span>
+
+                    <b class="probe-value">—</b>
+
+                </div>
+
+                <p class="tool-hint"></p>
+
             </div>
+
         `;
 
         root.appendChild(panel);
+
         this.panel = panel;
 
-        const groups = panel.querySelector('.tool-groups');
+        this.groups = panel.querySelector(
+            '.tool-groups'
+        );
+
+        this.title = panel.querySelector(
+            '.tool-title'
+        );
+
+        this.collapseButton = panel.querySelector(
+            '.tool-collapse'
+        );
+
+        this.range = panel.querySelector(
+            'input[type="range"]'
+        );
+
+        this.output = panel.querySelector(
+            'output'
+        );
+
+        this.activeName = panel.querySelector(
+            '.tool-active-name'
+        );
+
+        this.activeDescription = panel.querySelector(
+            '.tool-active-desc'
+        );
+
+        this.swatch = panel.querySelector(
+            '.tool-swatch'
+        );
+
+        this.probeValue = panel.querySelector(
+            '.probe-value'
+        );
+
+        this.buildGroups();
+    }
+
+
+    // ==================================================
+    // TOOL GROUPS
+    // ==================================================
+
+    buildGroups() {
 
         for (const group of TOOL_GROUPS) {
-            const tools = TOOLS.filter((t) => t.group === group.id);
-            if (tools.length === 0) continue;
 
-            const section = document.createElement('section');
-            section.innerHTML = `<h3>${group.name}</h3><div class="tool-grid"></div>`;
-            const grid = section.querySelector('.tool-grid');
+            const tools = TOOLS.filter(
+
+                tool => tool.group === group.id
+            );
+
+            if (!tools.length) continue;
+
+            const section =
+                document.createElement('section');
+
+            const title =
+                document.createElement('h3');
+
+            const grid =
+                document.createElement('div');
+
+            grid.className = 'tool-grid';
+
+            title.textContent =
+                getToolGroupName(group);
+
+            section.append(title, grid);
+
+            this.groupTitles.set(group, title);
 
             for (const tool of tools) {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'tool-button';
-                // Elegir un elemento ya suena ('select' en main.js)
-                button.dataset.sound = 'none';
-                button.dataset.hover = 'on';
-                button.title = tool.description ?? tool.name;
-                button.style.setProperty('--tool-color', tool.color);
-                button.innerHTML = `<span class="tool-dot">${tool.icon ?? ''}</span><span>${tool.name}</span>`;
-                button.addEventListener('click', () => this.select(tool));
+
+                const button =
+                    this.createToolButton(tool);
+
                 grid.appendChild(button);
+
                 this.buttons.set(tool.id, button);
             }
 
-            groups.appendChild(section);
+            this.groups.appendChild(section);
         }
-
-        const range = panel.querySelector('input[type=range]');
-        const output = panel.querySelector('output');
-        range.addEventListener('input', () => {
-            this.radius = Number(range.value);
-            output.textContent = `${this.radius}px`;
-        });
-        this.range = range;
-        this.output = output;
-
-        panel.querySelector('.tool-collapse').addEventListener('click', () => this.toggle());
-
-        window.addEventListener('keydown', (event) => {
-            if (event.key.toLowerCase() === 't' && !event.repeat) this.toggle();
-        });
-
-        this.probeValue = panel.querySelector('.probe-value');
-        this.select(this.active);
     }
 
-    // Agregar un botón de encendido/apagado en la sección "Vista".
-    // Sirve para cualquier opción de depuración futura.
-    //   label     texto del botón
-    //   key       tecla de atajo (ej: 'g')
-    //   onChange  función que recibe true/false
-    addToggle(label, key, onChange, color = '#5cf2ff') {
-        if (!this.viewGrid) {
-            const section = document.createElement('section');
-            section.innerHTML = '<h3>Vista</h3><div class="tool-grid"></div>';
-            this.viewGrid = section.querySelector('.tool-grid');
 
-            // La sección va primera, arriba de las herramientas
-            const groups = this.panel.querySelector('.tool-groups');
-            groups.prepend(section);
+    createToolButton(tool) {
+
+        const button =
+            document.createElement('button');
+
+        button.type = 'button';
+
+        button.className = 'tool-button';
+
+        button.dataset.toolId = tool.id;
+
+        button.dataset.sound = 'none';
+
+        button.dataset.hover = 'on';
+
+        button.style.setProperty(
+
+            '--tool-color',
+
+            tool.color
+        );
+
+        const icon =
+            document.createElement('span');
+
+        icon.className = 'tool-dot';
+
+        icon.textContent = tool.icon ?? '';
+
+        const name =
+            document.createElement('span');
+
+        name.className = 'tool-button-name';
+
+        name.textContent = getToolName(tool);
+
+        button.append(icon, name);
+
+        button.title = getToolDescription(tool)
+            || getToolName(tool);
+
+        return button;
+    }
+
+
+    // ==================================================
+    // EVENTS
+    // ==================================================
+
+    bindEvents() {
+
+        const options = {
+
+            signal: this.abortController.signal
+        };
+
+        this.range.addEventListener(
+
+            'input',
+
+            () => {
+
+                this.radius =
+                    Number(this.range.value);
+
+                this.output.textContent =
+                    `${this.radius}px`;
+            },
+
+            options
+        );
+
+        this.collapseButton.addEventListener(
+
+            'click',
+
+            () => this.toggle(),
+
+            options
+        );
+
+        this.groups.addEventListener(
+
+            'click',
+
+            (event) => {
+
+                const button =
+                    event.target.closest?.('[data-tool-id]');
+
+                if (!button) return;
+
+                if (
+                    getAppState() !== AppState.PLAYING
+                ) return;
+
+                const tool = TOOLS.find(
+
+                    item => item.id === button.dataset.toolId
+                );
+
+                if (tool) this.select(tool);
+            },
+
+            options
+        );
+
+        window.addEventListener(
+
+            'keydown',
+
+            (event) => {
+
+                if (
+                    !this.canHandleShortcut(event)
+                ) return;
+
+                if (event.key.toLowerCase() === 't') {
+
+                    this.toggle();
+                }
+            },
+
+            options
+        );
+    }
+
+
+    canHandleShortcut(event) {
+
+        if (
+            getAppState() !== AppState.PLAYING
+        ) return false;
+
+        if (
+
+            event.repeat ||
+
+            event.ctrlKey ||
+
+            event.altKey ||
+
+            event.metaKey
+
+        ) return false;
+
+        if (
+
+            event.target instanceof HTMLElement &&
+
+            event.target.closest(
+                'input, select, textarea, [contenteditable]'
+            )
+
+        ) return false;
+
+        return true;
+    }
+
+
+    // ==================================================
+    // DEBUG CONTROLS
+    // ==================================================
+
+    addToggle(
+        label,
+        key,
+        onChange,
+        color = '#5cf2ff'
+    ) {
+
+        if (!this.viewGrid) {
+
+            const section =
+                document.createElement('section');
+
+            this.viewTitle =
+                document.createElement('h3');
+
+            this.viewTitle.textContent =
+                toolText('view');
+
+            this.viewGrid =
+                document.createElement('div');
+
+            this.viewGrid.className =
+                'tool-grid';
+
+            section.append(
+
+                this.viewTitle,
+
+                this.viewGrid
+            );
+
+            this.groups.prepend(section);
         }
 
         let enabled = false;
 
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'tool-button';
-        // Suena en set() (así también suena con la tecla de atajo)
-        button.dataset.sound = 'none';
-        button.dataset.hover = 'on';
-        button.title = `${label} (tecla ${key.toUpperCase()})`;
-        button.style.setProperty('--tool-color', color);
-        button.innerHTML =
-            `<span class="tool-dot">${key.toUpperCase()}</span><span>${label}</span>`;
+        const button =
+            document.createElement('button');
 
-        const set = (value) => {
+        button.type = 'button';
+
+        button.className = 'tool-button';
+
+        button.dataset.sound = 'none';
+
+        button.dataset.hover = 'on';
+
+        button.setAttribute(
+            'aria-pressed',
+            'false'
+        );
+
+        button.style.setProperty(
+
+            '--tool-color',
+
+            color
+        );
+
+        const icon =
+            document.createElement('span');
+
+        icon.className = 'tool-dot';
+
+        icon.textContent = key.toUpperCase();
+
+        const name =
+            document.createElement('span');
+
+        name.textContent =
+            getDebugLabel(label, key);
+
+        button.append(icon, name);
+
+        button.title =
+            `${name.textContent} (${key.toUpperCase()})`;
+
+        const set = value => {
+
             enabled = value;
-            button.classList.toggle('active', enabled);
-            sound.play(enabled ? 'ui_toggle_on' : 'ui_toggle_off');
+
+            button.classList.toggle(
+
+                'active',
+
+                enabled
+            );
+
+            button.setAttribute(
+
+                'aria-pressed',
+
+                String(enabled)
+            );
+
+            sound.play(
+
+                enabled
+
+                    ? 'ui_toggle_on'
+
+                    : 'ui_toggle_off'
+            );
+
             onChange(enabled);
         };
 
-        button.addEventListener('click', () => set(!enabled));
+        const options = {
 
-        window.addEventListener('keydown', (event) => {
-            if (event.key.toLowerCase() === key && !event.repeat) set(!enabled);
+            signal: this.abortController.signal
+        };
+
+        button.addEventListener(
+
+            'click',
+
+            () => {
+
+                if (
+                    getAppState() === AppState.PLAYING
+                ) {
+
+                    set(!enabled);
+                }
+            },
+
+            options
+        );
+
+        window.addEventListener(
+
+            'keydown',
+
+            event => {
+
+                if (
+                    !this.canHandleShortcut(event)
+                ) return;
+
+                if (event.key.toLowerCase() === key) {
+
+                    set(!enabled);
+                }
+            },
+
+            options
+        );
+
+        this.debugButtons.push({
+
+            label,
+
+            key,
+
+            button,
+
+            name
         });
 
         this.viewGrid.appendChild(button);
     }
 
-    toggle() {
-        this.panel.classList.toggle('collapsed');
-        // Abrir: un poco más agudo; cerrar: más grave
-        sound.play('ui_panel', { pitch: this.panel.classList.contains('collapsed') ? 0.85 : 1.1 });
-        this.panel.querySelector('.tool-collapse').textContent =
-            this.panel.classList.contains('collapsed') ? '+' : '–';
+
+    // ==================================================
+    // LOCALIZATION
+    // ==================================================
+
+    refreshLanguage() {
+
+        this.title.textContent =
+            toolText('title').toUpperCase();
+
+        this.collapseButton.title =
+            toolText('collapse');
+
+        this.collapseButton.setAttribute(
+
+            'aria-label',
+
+            toolText('collapse')
+        );
+
+        this.panel.querySelector(
+
+            '.tool-brush-label'
+
+        ).textContent = toolText('brush');
+
+        this.panel.querySelector(
+
+            '.probe-label'
+
+        ).textContent = toolText('probe');
+
+        this.panel.querySelector(
+
+            '.tool-hint'
+
+        ).textContent = toolText('toolHint');
+
+        for (const [group, title] of this.groupTitles) {
+
+            title.textContent =
+                getToolGroupName(group);
+        }
+
+        for (const tool of TOOLS) {
+
+            const button =
+                this.buttons.get(tool.id);
+
+            if (!button) continue;
+
+            button.querySelector(
+
+                '.tool-button-name'
+
+            ).textContent = getToolName(tool);
+
+            button.title =
+                getToolDescription(tool)
+                || getToolName(tool);
+        }
+
+        if (this.viewTitle) {
+
+            this.viewTitle.textContent =
+                toolText('view');
+        }
+
+        for (const item of this.debugButtons) {
+
+            item.name.textContent =
+                getDebugLabel(item.label, item.key);
+
+            item.button.title =
+                `${item.name.textContent} (${item.key.toUpperCase()})`;
+        }
+
+        this.refreshActiveTool();
+
+        if (this.lastProbe) {
+
+            this.showProbe(this.lastProbe);
+        }
     }
 
+
+    // ==================================================
+    // ACTIONS
+    // ==================================================
+
+    toggle() {
+
+        if (
+            getAppState() !== AppState.PLAYING
+        ) return;
+
+        const collapsed =
+            this.panel.classList.toggle('collapsed');
+
+        this.collapseButton.textContent =
+
+            collapsed ? '+' : '−';
+
+        this.collapseButton.setAttribute(
+
+            'aria-expanded',
+
+            String(!collapsed)
+        );
+
+        sound.play('ui_panel', {
+
+            pitch: collapsed ? 0.85 : 1.1
+        });
+    }
+
+
     select(tool) {
+
+        if (!tool) return;
+
         this.active = tool;
 
         for (const [id, button] of this.buttons) {
-            button.classList.toggle('active', id === tool.id);
+
+            const active = id === tool.id;
+
+            button.classList.toggle(
+
+                'active',
+
+                active
+            );
+
+            button.setAttribute(
+
+                'aria-pressed',
+
+                String(active)
+            );
         }
 
-        this.panel.querySelector('.tool-swatch').style.background = tool.color;
-        this.panel.querySelector('.tool-active-name').textContent = tool.name;
-        this.panel.querySelector('.tool-active-desc').textContent = tool.description ?? '';
+        this.refreshActiveTool();
 
-        // Aviso (main.js: color del arma y sonido)
         this.onSelect?.(tool);
     }
 
-    // Elegir la herramienta anterior/siguiente (teclas Q / E)
-    cycle(step) {
-        const list = [...this.buttons.keys()]
-            .map((id) => TOOLS.find((t) => t.id === id))
-            .filter(Boolean);
-        const index = list.indexOf(this.active);
-        const next = list[(index + step + list.length) % list.length];
-        this.select(next);
-        this.buttons.get(next.id)?.scrollIntoView({ block: 'nearest' });
+
+    refreshActiveTool() {
+
+        this.swatch.style.background =
+            this.active.color;
+
+        this.activeName.textContent =
+            getToolName(this.active);
+
+        this.activeDescription.textContent =
+            getToolDescription(this.active);
     }
+
+
+    cycle(step) {
+
+        if (
+            getAppState() !== AppState.PLAYING
+        ) return;
+
+        const list = [...this.buttons.keys()]
+
+            .map(id => TOOLS.find(
+                tool => tool.id === id
+            ))
+
+            .filter(Boolean);
+
+        if (!list.length) return;
+
+        const index = list.findIndex(
+
+            tool => tool.id === this.active.id
+        );
+
+        const next = list[
+
+            (index + step + list.length)
+
+            % list.length
+        ];
+
+        this.select(next);
+
+        this.buttons.get(next.id)?.scrollIntoView({
+
+            block: 'nearest'
+        });
+    }
+
 
     changeRadius(delta) {
-        this.radius = Math.max(8, Math.min(96, this.radius + delta));
+
+        this.radius = Math.max(
+
+            8,
+
+            Math.min(96, this.radius + delta)
+        );
+
         this.range.value = this.radius;
-        this.output.textContent = `${this.radius}px`;
+
+        this.output.textContent =
+            `${this.radius}px`;
     }
 
+
     showProbe(result) {
-        const name = result.element ? result.element.name : 'Aire';
-        this.probeValue.textContent = `${name} · ${Math.round(result.temp)} °C`;
+
+        if (!result) return;
+
+        this.lastProbe = result;
+
+        const name =
+            getElementName(result.element);
+
+        const temperature =
+            Math.round(result.temp);
+
+        const text =
+            `${name} · ${temperature} °C`;
+
+        if (this.probeValue.textContent !== text) {
+
+            this.probeValue.textContent = text;
+        }
+    }
+
+
+    // ==================================================
+    // LIFECYCLE
+    // ==================================================
+
+    destroy() {
+
+        this.abortController.abort();
+
+        this.unsubscribeLanguage?.();
+
+        this.unsubscribeLanguage = null;
+
+        this.buttons.clear();
+
+        this.groupTitles.clear();
+
+        this.debugButtons = [];
+
+        this.panel.remove();
     }
 }

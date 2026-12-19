@@ -1,3 +1,7 @@
+import './styles/pauseConfirmation.css';
+
+import './styles/gameHud.css';
+
 import {
     initPreferences
 } from './core/settings.js';
@@ -55,6 +59,10 @@ import {
     MenuBackgroundController
 } from './ui/menu/background/MenuBackgroundController.js';
 
+import {
+    CinematicModeController
+} from './ui/CinematicModeController.js';
+
 import menuTheme
     from './assets/menu/music/menu_theme.ogg?url';
 
@@ -80,6 +88,18 @@ const menuRoot =
 
 
 // ==================================================
+// CINEMATIC MODE
+// ==================================================
+
+const cinematicModeController =
+    new CinematicModeController(
+        document.body
+    );
+
+cinematicModeController.init();
+
+
+// ==================================================
 // MENU BACKGROUND
 // ==================================================
 
@@ -102,6 +122,7 @@ const menuBackgroundController =
         backgroundRoot,
 
         {
+
             staticBackground,
 
             videoBackground
@@ -150,6 +171,7 @@ const settingsController = new SettingsController(
     settingsView,
 
     {
+
         onTestSound: () => {
 
             menuAudioController.playSfx(

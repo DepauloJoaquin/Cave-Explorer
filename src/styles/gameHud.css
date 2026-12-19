@@ -1,0 +1,963 @@
+/* ==================================================
+   CAVE EXPLORER - GAME HUD
+   ================================================== */
+
+:root {
+
+    --hud-bg: rgba(10, 18, 25, 0.96);
+    --hud-surface: #14222c;
+    --hud-border: #304751;
+
+    --hud-text: #edf1ed;
+    --hud-muted: #91a5af;
+    --hud-accent: #9ad8d1;
+
+    --hud-danger: #ed7777;
+    --hud-warning: #e5bd68;
+
+    --hud-radius: 8px;
+
+    --hud-shadow: 0 8px 24px #0005;
+}
+
+
+/* ==================================================
+   TOP HUD
+   ================================================== */
+
+.hud {
+
+    top: 0;
+    left: 0;
+    right: 0;
+
+    padding: 20px 24px;
+
+    background: none;
+
+    z-index: 30;
+}
+
+.brand {
+
+    gap: 10px;
+}
+
+.brand-symbol {
+
+    color: var(--hud-accent);
+
+    font-size: 26px;
+
+    text-shadow: none;
+}
+
+.brand b {
+
+    color: var(--hud-text);
+
+    font-size: 12px;
+
+    font-weight: 800;
+
+    letter-spacing: .18em;
+}
+
+.brand small {
+
+    color: var(--hud-muted);
+
+    font-size: 9px;
+
+    text-transform: uppercase;
+
+    letter-spacing: .14em;
+}
+
+.coordinates {
+
+    background: var(--hud-bg);
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: var(--hud-radius);
+
+    color: var(--hud-muted);
+
+    padding: 12px 16px;
+
+    gap: 12px;
+
+    box-shadow: var(--hud-shadow);
+
+    font-size: 11px;
+}
+
+#coordinates {
+
+    color: var(--hud-text);
+
+    font-weight: 600;
+}
+
+.online-dot {
+
+    background: var(--hud-accent);
+
+    box-shadow: 0 0 8px #9ad8d133;
+}
+
+.separator {
+
+    color: var(--hud-border);
+}
+
+
+/* ==================================================
+   VITAL SIGNS
+   ================================================== */
+
+.vitals {
+
+    top: 82px;
+    left: 24px;
+
+    width: 290px;
+
+    padding: 14px;
+
+    gap: 14px;
+
+    background: var(--hud-bg);
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: var(--hud-radius);
+
+    box-shadow: var(--hud-shadow);
+
+    color: var(--hud-text);
+}
+
+.vital-row {
+
+    gap: 12px;
+}
+
+.vital-icon {
+
+    color: var(--hud-accent);
+
+    font-size: 18px;
+
+    font-weight: 700;
+
+    text-shadow: none;
+}
+
+.health-bar {
+
+    height: 12px;
+
+    background: #080d15;
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: 3px;
+}
+
+.health-fill {
+
+    background: linear-gradient(
+        90deg,
+        #579f92,
+        #9ad8d1
+    );
+
+    box-shadow: none;
+}
+
+.health-ghost {
+
+    background: #d0e3df55;
+}
+
+.health-fill.mid {
+
+    background: linear-gradient(
+        90deg,
+        #b98c40,
+        #e5bd68
+    );
+
+    box-shadow: none;
+}
+
+.health-fill.low {
+
+    background: linear-gradient(
+        90deg,
+        #a73c43,
+        #ed7777
+    );
+
+    box-shadow: none;
+}
+
+.health-text {
+
+    width: 32px;
+
+    color: var(--hud-text);
+
+    font-size: 14px;
+
+    font-weight: 800;
+}
+
+.vital-stats {
+
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 8px 12px;
+
+    padding-top: 12px;
+
+    border-top: 1px solid var(--hud-border);
+
+    color: var(--hud-muted);
+
+    font-size: 10px;
+
+    letter-spacing: .03em;
+}
+
+.vital-stats b {
+
+    color: var(--hud-text);
+
+    font-size: 13px;
+}
+
+.vital-stats .divider {
+
+    background: var(--hud-border);
+}
+
+
+/* ==================================================
+   QUICK ACTIONS
+   ================================================== */
+
+.sound-toggle {
+
+    margin-left: 0;
+
+    padding: 6px 9px;
+
+    color: var(--hud-accent);
+
+    background: var(--hud-surface);
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: 5px;
+
+    font-size: 9px;
+
+    font-weight: 700;
+
+    transition:
+        background 150ms,
+        border-color 150ms;
+}
+
+.sound-toggle:hover {
+
+    border-color: var(--hud-accent);
+
+    background: #20343d;
+}
+
+.sound-toggle.off {
+
+    color: var(--hud-muted);
+}
+
+#gun-toggle {
+
+    flex: 1;
+
+    min-width: 90px;
+}
+
+
+/* ==================================================
+   PERFORMANCE
+   ================================================== */
+
+.fps {
+
+    color: var(--hud-accent);
+
+    font-weight: 800;
+}
+
+.fps.mid {
+
+    color: var(--hud-warning);
+}
+
+.fps.low {
+
+    color: var(--hud-danger);
+}
+
+
+/* ==================================================
+   CONTROLS HELP
+   ================================================== */
+
+.help {
+
+    top: 22px;
+
+    bottom: auto;
+
+    padding: 8px 12px;
+
+    gap: 8px;
+
+    color: var(--hud-muted);
+
+    background: var(--hud-bg);
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: 6px;
+
+    box-shadow: none;
+
+    backdrop-filter: none;
+
+    font-size: 9px;
+}
+
+.help strong {
+
+    color: var(--hud-accent);
+
+    font-size: 9px;
+
+    text-shadow: none;
+}
+
+.help .divider {
+
+    background: var(--hud-border);
+}
+
+@media (max-width: 1700px) {
+
+    .help {
+
+        display: none;
+    }
+}
+
+.corner-label {
+
+    bottom: 16px;
+    right: 24px;
+
+    color: var(--hud-muted);
+
+    font-size: 9px;
+}
+
+.corner-label span {
+
+    color: var(--hud-muted);
+}
+
+
+/* ==================================================
+   HOTBAR
+   ================================================== */
+
+.hotbar {
+
+    bottom: 18px;
+
+    gap: 9px;
+}
+
+.hotbar-active-name {
+
+    color: var(--hud-accent);
+
+    background: var(--hud-bg);
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: 4px;
+
+    padding: 6px 14px;
+
+    font-size: 11px;
+
+    font-weight: 700;
+
+    text-transform: uppercase;
+
+    letter-spacing: .13em;
+}
+
+.hotbar-slots {
+
+    gap: 5px;
+
+    padding: 7px;
+
+    background: var(--hud-bg);
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: var(--hud-radius);
+
+    box-shadow: var(--hud-shadow);
+}
+
+.hotbar-slot {
+
+    width: 58px;
+    height: 64px;
+
+    padding: 11px 4px 5px;
+
+    gap: 6px;
+
+    background: var(--hud-surface);
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: 5px;
+
+    color: var(--hud-muted);
+
+    transition:
+        transform 120ms,
+        background 120ms,
+        border-color 120ms;
+}
+
+.hotbar-slot:hover {
+
+    background: #20323d;
+
+    border-color: var(--slot-color);
+}
+
+.hotbar-slot.active {
+
+    background: color-mix(
+        in srgb,
+        var(--slot-color) 16%,
+        #14222c
+    );
+
+    color: var(--hud-text);
+
+    border-color: var(--slot-color);
+
+    box-shadow:
+        0 2px 0 var(--slot-color);
+
+    transform: translateY(-3px);
+}
+
+.hotbar-key {
+
+    top: 4px;
+    left: 6px;
+
+    color: var(--hud-muted);
+
+    font-size: 9px;
+
+    font-weight: 700;
+}
+
+.hotbar-icon {
+
+    width: 25px;
+    height: 25px;
+
+    border-radius: 5px;
+
+    font-size: 14px;
+
+    box-shadow: none;
+}
+
+.hotbar-name {
+
+    max-width: 50px;
+
+    font-size: 9px;
+}
+
+.hotbar-hint {
+
+    color: var(--hud-muted);
+
+    font-size: 10px;
+
+    letter-spacing: .02em;
+}
+
+
+/* ==================================================
+   TOOL PANEL
+   ================================================== */
+
+.tool-panel {
+
+    top: 82px;
+    right: 24px;
+
+    width: 270px;
+
+    max-height: calc(100dvh - 210px);
+
+    background: var(--hud-bg);
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: var(--hud-radius);
+
+    box-shadow: var(--hud-shadow);
+
+    color: var(--hud-text);
+}
+
+.tool-header {
+
+    padding: 13px;
+
+    border-bottom: 1px solid var(--hud-border);
+}
+
+.tool-header b {
+
+    color: var(--hud-accent);
+
+    font-size: 11px;
+
+    letter-spacing: .13em;
+}
+
+.tool-collapse {
+
+    width: 28px;
+    height: 28px;
+
+    background: var(--hud-surface);
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: 5px;
+
+    color: var(--hud-accent);
+
+    font-size: 15px;
+}
+
+.tool-collapse:hover {
+
+    border-color: var(--hud-accent);
+}
+
+.tool-body {
+
+    padding: 12px;
+
+    scrollbar-width: thin;
+
+    scrollbar-color:
+        var(--hud-border)
+        transparent;
+}
+
+
+/* ==================================================
+   ACTIVE TOOL
+   ================================================== */
+
+.tool-active {
+
+    gap: 12px;
+
+    padding: 12px;
+
+    background: var(--hud-surface);
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: 6px;
+}
+
+.tool-active b {
+
+    color: var(--hud-text);
+
+    font-size: 13px;
+}
+
+.tool-active small {
+
+    margin-top: 4px;
+
+    color: var(--hud-muted);
+
+    line-height: 1.5;
+}
+
+.tool-swatch {
+
+    width: 28px;
+    height: 28px;
+
+    border-radius: 5px;
+}
+
+.tool-brush {
+
+    margin: 16px 0 10px;
+
+    color: var(--hud-muted);
+
+    gap: 10px;
+}
+
+.tool-brush input {
+
+    accent-color: var(--hud-accent);
+}
+
+.tool-brush output {
+
+    color: var(--hud-text);
+
+    font-size: 11px;
+}
+
+
+/* ==================================================
+   TOOL GROUPS
+   ================================================== */
+
+.tool-groups h3 {
+
+    margin: 16px 0 8px;
+
+    color: var(--hud-muted);
+
+    font-size: 9px;
+
+    font-weight: 700;
+
+    letter-spacing: .12em;
+}
+
+.tool-grid {
+
+    gap: 6px;
+}
+
+.tool-button {
+
+    min-height: 34px;
+
+    padding: 7px;
+
+    gap: 8px;
+
+    background: var(--hud-surface);
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: 5px;
+
+    color: var(--hud-text);
+
+    font-size: 11px;
+
+    transition:
+        background 120ms,
+        border-color 120ms;
+}
+
+.tool-button:hover {
+
+    background: #20323d;
+
+    border-color: var(--tool-color);
+}
+
+.tool-button.active {
+
+    background: color-mix(
+        in srgb,
+        var(--tool-color) 15%,
+        #14222c
+    );
+
+    border-color: var(--tool-color);
+
+    box-shadow: none;
+}
+
+.tool-dot {
+
+    width: 18px;
+    height: 18px;
+
+    border-radius: 4px;
+
+    font-size: 11px;
+}
+
+.tool-probe {
+
+    padding: 10px;
+
+    background: var(--hud-surface);
+
+    border: 1px solid var(--hud-border);
+
+    border-radius: 5px;
+}
+
+.tool-probe .probe-label {
+
+    color: var(--hud-muted);
+}
+
+.tool-probe b {
+
+    color: var(--hud-text);
+}
+
+.tool-hint {
+
+    margin-top: 12px;
+
+    color: var(--hud-muted);
+
+    line-height: 1.5;
+}
+
+
+/* ==================================================
+   KEYBOARD ACCESSIBILITY
+   ================================================== */
+
+.hotbar-slot:focus-visible,
+.tool-button:focus-visible,
+.tool-collapse:focus-visible,
+.sound-toggle:focus-visible {
+
+    outline: 2px solid var(--hud-accent);
+
+    outline-offset: 3px;
+}
+
+
+/* ==================================================
+   DEATH SCREEN
+   ================================================== */
+
+.death-screen {
+
+    background: radial-gradient(
+        ellipse at center,
+        #271619bb,
+        #080d15f5
+    );
+
+    gap: 16px;
+}
+
+.death-title {
+
+    color: var(--hud-danger);
+
+    font-size: clamp(24px, 4vw, 44px);
+
+    letter-spacing: .16em;
+
+    text-shadow: none;
+
+    text-align: center;
+}
+
+.death-sub {
+
+    color: var(--hud-muted);
+
+    font-size: 12px;
+
+    text-align: center;
+}
+
+.death-kills {
+
+    color: var(--hud-accent);
+
+    font-size: 12px;
+}
+
+
+/* ==================================================
+   CINEMATIC MODE
+   ================================================== */
+
+body.cinematic-mode .hud,
+body.cinematic-mode .vitals,
+body.cinematic-mode .help,
+body.cinematic-mode .corner-label,
+body.cinematic-mode .hotbar,
+body.cinematic-mode .tool-panel,
+body.cinematic-mode .damage-vignette,
+body.cinematic-mode .death-screen {
+
+    visibility: hidden !important;
+
+    pointer-events: none !important;
+}
+
+body.cinematic-mode #game,
+body.cinematic-mode #game canvas {
+
+    cursor: none !important;
+}
+
+
+/* ==================================================
+   RESPONSIVE
+   ================================================== */
+
+@media (max-width: 1000px) {
+
+    .tool-panel {
+
+        width: 235px;
+    }
+
+    .hotbar-slot {
+
+        width: 46px;
+        height: 54px;
+    }
+
+    .hotbar-icon {
+
+        width: 21px;
+        height: 21px;
+    }
+
+    .corner-label {
+
+        display: none;
+    }
+}
+
+@media (max-width: 800px) {
+
+    .hud {
+
+        padding: 14px;
+    }
+
+    .vitals {
+
+        top: 64px;
+        left: 12px;
+
+        width: 220px;
+
+        padding: 10px;
+    }
+
+    .tool-panel {
+
+        top: 64px;
+        right: 12px;
+
+        width: 210px;
+    }
+
+    .coordinates {
+
+        padding: 8px;
+
+        font-size: 10px;
+    }
+}
+
+@media (max-width: 640px) {
+
+    .hotbar {
+
+        max-width: calc(100vw - 20px);
+    }
+
+    .hotbar-slots {
+
+        max-width: 100%;
+
+        overflow-x: auto;
+    }
+
+    .hotbar-slot {
+
+        flex-shrink: 0;
+
+        width: 35px;
+        height: 44px;
+    }
+
+    .hotbar-name,
+    .hotbar-hint {
+
+        display: none;
+    }
+
+    .hotbar-icon {
+
+        width: 18px;
+        height: 18px;
+    }
+}
+
+
+/* ==================================================
+   REDUCED MOTION
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .health-fill,
+    .health-ghost,
+    .hotbar-slot,
+    .tool-button,
+    .death-screen {
+
+        transition: none;
+
+        animation: none;
+    }
+}
