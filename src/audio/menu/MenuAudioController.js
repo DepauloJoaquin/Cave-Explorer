@@ -60,17 +60,11 @@ export class MenuAudioController {
             void this.refresh();
         };
 
-        this.root.addEventListener(
-            'pointerdown',
-            unlock,
-            options
-        );
+        window.addEventListener( 'pointerdown', unlock, options );
 
-        this.root.addEventListener(
-            'keydown',
-            unlock,
-            options
-        );
+        window.addEventListener( 'pointerup', unlock, options );
+
+        window.addEventListener( 'keydown', unlock, options );
 
         document.addEventListener(
             'visibilitychange',
@@ -421,18 +415,20 @@ export class MenuAudioController {
 
     shouldPlayMusic() {
 
-        return (
+    return (
 
-            this.active &&
+        this.active &&
 
-            this.unlocked &&
+        settings.menuMusicEnabled &&
 
-            settings.menuMusicEnabled &&
+        !settings.muted &&
 
-            this.canPlayInBackground()
-        );
-    }
+        this.canPlayInBackground()
+    );
+    if (!started || !this.shouldPlayMusic()) {
 
+    return;
+}}
 
     // ==================================================
     // SYNCHRONIZATION
@@ -485,6 +481,8 @@ export class MenuAudioController {
 
             return;
         }
+
+        this.unlocked = true;
 
         if (revision !== this.revision) {
 

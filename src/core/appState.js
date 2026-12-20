@@ -3,6 +3,7 @@ export const AppState = Object.freeze({
     BOOT: 'boot',
     MAIN_MENU: 'main_menu',
     LOADING: 'loading',
+    TUTORIAL: 'tutorial',
     PLAYING: 'playing',
     PAUSED: 'paused',
     INVENTORY: 'inventory',
@@ -22,8 +23,14 @@ const allowedTransitions = {
     ]),
 
     [AppState.LOADING]: new Set([
+        AppState.TUTORIAL,
         AppState.PLAYING,
         AppState.MAIN_MENU,
+        AppState.ERROR
+    ]),
+
+    [AppState.TUTORIAL]: new Set([
+        AppState.PLAYING,
         AppState.ERROR
     ]),
 

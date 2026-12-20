@@ -5,7 +5,7 @@ export class MenuMusicPlayer {
         this.audio = new Audio(source);
 
         this.audio.loop = true;
-        this.audio.preload = 'none';
+        this.audio.preload = 'auto';
         this.audio.volume = 0;
 
         this.targetVolume = 0;

@@ -1,5 +1,21 @@
 import './styles/pauseConfirmation.css';
 
+import {
+    loadingProgress
+} from './core/loading/LoadingProgress.js';
+
+import {
+    LoadingView
+} from './ui/loading/LoadingView.js';
+
+import {
+    TutorialView
+} from './ui/tutorial/TutorialView.js';
+
+import {
+    settings
+} from './core/settings.js';
+
 import './styles/gameHud.css';
 import './styles/deathScreen.css';
 
@@ -189,19 +205,106 @@ settingsController.init();
 // LAZY GAME INITIALIZATION
 // ==================================================
 
+// ==================================================
+// GAME INITIALIZATION
+// ==================================================
+
+const loadingView = new LoadingView();
+
+const tutorialView = new TutorialView();
+
+
+function waitForPaint() {
+
+    return new Promise(resolve => {
+
+        requestAnimationFrame(() => {
+
+            requestAnimationFrame(resolve);
+        });
+    });
+}
+
+
 async function startGame() {
 
-    await menuAudioController.deactivate();
+    loadingProgress.reset();
+
+    loadingView.show();
+
+    menuRoot.inert = true;
+
+
+    const video = backgroundRoot.querySelector('video');
+
+    const wasPlaying = video && !video.paused;
+
+    video?.pause();
+
+
+    loadingProgress.report(
+        5,
+        'loading.preparing'
+    );
 
     try {
 
+        await waitForPaint();
+
+        await menuAudioController.deactivate();
+
+
+        loadingProgress.report(
+            10,
+            'loading.engine'
+        );
+
+
         await import('./gameRuntime.js');
+
+
+        // Intentar habilitar el audio del gameplay.
+        // Aprovechamos la interacción previa del jugador.
+
+        const { sound } = await import('./audio/sound.js');
+
+        sound.unlock();
+        sound.applyFocus();
+
+
+        loadingProgress.report(
+            100,
+            'loading.ready'
+        );
+
+        loadingProgress.printReport();
+
+        loadingView.hide();
+
+
+        if (settings.showTutorial) {
+
+            setAppState(AppState.TUTORIAL);
+
+            await tutorialView.show();
+        }
 
     } catch (error) {
 
+        loadingView.hide();
+
         menuAudioController.activate();
 
+        if (wasPlaying) {
+
+            video.play().catch(() => {});
+        }
+
         throw error;
+
+    } finally {
+
+        menuRoot.inert = false;
     }
 }
 

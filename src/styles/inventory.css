@@ -1207,3 +1207,34 @@ body.cinematic-mode .inventory-overlay {
 
     pointer-events: none !important;
 }
+
+/* ==================================================
+   INVENTORY HEADER ICON
+   ================================================== */
+
+#inventory-title {
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+}
+
+#inventory-title::before {
+    content: '';
+
+    display: block;
+
+    width: 32px;
+    height: 32px;
+
+    flex-shrink: 0;
+
+    background-image: url('../assets/ui/backpack.svg');
+
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+
+    image-rendering: pixelated;
+}

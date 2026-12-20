@@ -588,6 +588,31 @@ export default {
         pause: {
             keys: 'Esc',
             description: 'Cerrar inventario o abrir menú de pausa'
-        }
+        },
+
+        cinematic: {
+            keys: 'F8',
+            description: 'Modo cinematográfico'
+        },
+
+        debug: {
+            keys: 'F9',
+            description: 'Panel de depuración'
+        },
+
+        grid: {
+            keys: 'G',
+            description: 'Mostrar grilla de celdas'
+        },
+
+        chunks: {
+            keys: 'C',
+            description: 'Mostrar límites de chunks'
+        },
+
+        meshing: {
+            keys: 'M',
+            description: 'Alternar Greedy Meshing'
+        },
     }
 };

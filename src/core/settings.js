@@ -111,6 +111,7 @@ export const PARTICLE_DEFAULTS = {
 };
 
 const DEFAULTS = {
+    showTutorial: true,
     language: 'es',
     preset: DEFAULT_PRESET,
     ...PRESETS[DEFAULT_PRESET],

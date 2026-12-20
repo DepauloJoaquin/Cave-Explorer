@@ -1125,3 +1125,50 @@ body.cinematic-mode .exploration-hud * {
         transform: none;
     }
 }
+
+/* ==================================================
+   INVENTORY BACKPACK ICON
+   ================================================== */
+
+.exploration-inventory-access button {
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: 5px;
+}
+
+.exploration-inventory-access button::before {
+    content: '';
+
+    display: block;
+
+    width: 28px;
+    height: 28px;
+
+    flex-shrink: 0;
+
+    background-image: url('../assets/ui/backpack.svg');
+
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+
+    image-rendering: pixelated;
+
+    transition: transform 150ms ease;
+}
+
+.exploration-inventory-access button:hover::before {
+    transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .exploration-inventory-access button::before {
+        transition: none;
+    }
+}

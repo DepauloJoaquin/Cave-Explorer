@@ -616,3 +616,92 @@
         transition: none;
     }
 }
+
+/* ==================================================
+   DEVELOPER CREDITS
+   ================================================== */
+
+.credits-developer {
+    margin-top: 24px;
+
+    padding: 24px 0;
+
+    border-top: 1px solid var(--menu-border);
+    border-bottom: 1px solid var(--menu-border);
+}
+
+.credits-role {
+    color: var(--menu-muted);
+
+    font-size: 10px;
+    font-weight: 600;
+
+    letter-spacing: .18em;
+    text-transform: uppercase;
+}
+
+.credits-developer h3 {
+    margin: 8px 0 !important;
+
+    color: var(--menu-accent);
+
+    font-size: 28px;
+    font-weight: 800;
+
+    letter-spacing: .04em;
+}
+
+.credits-contributions {
+    display: flex;
+    flex-direction: column;
+
+    gap: 10px;
+
+    margin: 20px 0 0;
+    padding: 0;
+
+    list-style: none;
+}
+
+.credits-contributions li {
+    display: flex;
+
+    align-items: flex-start;
+
+    gap: 10px;
+
+    color: var(--menu-text);
+
+    font-size: 12px;
+}
+
+.credits-contributions li::before {
+    content: '';
+
+    display: block;
+    flex-shrink: 0;
+
+    width: 6px;
+    height: 6px;
+
+    margin-top: 7px;
+
+    background: var(--menu-accent);
+
+    transform: rotate(45deg);
+}
+
+.credits-technology {
+    padding-top: 20px;
+}
+
+.credits-technology p {
+    font-size: 12px;
+}
+
+.menu-screen[data-screen="credits"] .menu-panel {
+    max-height: 65dvh;
+    overflow-y: auto;
+
+    scrollbar-width: thin;
+}

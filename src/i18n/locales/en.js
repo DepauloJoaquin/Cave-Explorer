@@ -1,8 +1,13 @@
+import { loading, tutorial, credits } from './onboarding/en.js';
 import enemiesTranslations from './enemies/en.js';
 import settingsTranslations from './settings/en.js';
 import toolsTranslations from './tools/en.js';
 
 export default {
+
+    loading,
+    tutorial,
+    credits,
 
     menu: {
         play: 'Play',
@@ -13,13 +18,13 @@ export default {
         resume: 'Resume',
         mainMenu: 'Main menu',
         language: 'Language',
-        tagline: 'The unknown lies below.',
+        tagline: 'Explore. Experiment. Survive.',
         loading: 'Preparing expedition...',
         loadError: 'Could not start the game. Reload the page.',
-        subtitle: 'Subterranean exploration',
+        subtitle: '2D Physics Sandbox',
         showFps: 'Show FPS',
         music: 'Music',
-        projectDescription: 'Independent exploration and element simulation project.',
+        projectDescription: 'A procedural exploration and element physics sandbox.',
         indieProject: 'Independent project',
         reload: 'Reload page'
     },

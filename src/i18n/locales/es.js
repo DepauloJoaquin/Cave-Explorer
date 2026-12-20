@@ -1,8 +1,13 @@
+import { loading, tutorial, credits } from './onboarding/es.js';
 import enemiesTranslations from './enemies/es.js';
 import settingsTranslations from './settings/es.js';
 import toolsTranslations from './tools/es.js';
 
 export default {
+
+    loading,
+    tutorial,
+    credits,
 
     menu: {
         play: 'Jugar',
@@ -13,13 +18,13 @@ export default {
         resume: 'Continuar',
         mainMenu: 'Menú principal',
         language: 'Idioma',
-        tagline: 'Lo desconocido está debajo.',
+        tagline: 'Explorá. Experimentá. Sobreviví.',
         loading: 'Preparando expedición...',
         loadError: 'No se pudo iniciar el juego. Recargá la página.',
-        subtitle: 'Exploración subterránea',
+        subtitle: 'Sandbox de física 2D',
         showFps: 'Mostrar FPS',
         music: 'Música',
-        projectDescription: 'Proyecto independiente de exploración y simulación de elementos.',
+        projectDescription: 'Sandbox de exploración procedural y simulación física de elementos.',
         indieProject: 'Proyecto independiente',
         reload: 'Recargar página'
     },

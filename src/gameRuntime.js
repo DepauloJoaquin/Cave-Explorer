@@ -23,6 +23,8 @@
 //   5. Iluminación y render.
 // =====================================================================
 
+import { loadingProgress } from './core/loading/LoadingProgress.js';
+
 import { Application, Container, Graphics } from 'pixi.js';
 
 import { Camera } from './core/camera.js';
@@ -160,6 +162,8 @@ const seed = Number.parseInt(
 // PIXIJS
 // =====================================================================
 
+loadingProgress.report(25, 'loading.graphics');
+
 const app = new Application();
 
 await app.init({
@@ -197,6 +201,8 @@ console.info(
     `GPU: ${gpu.name} (${gpu.tier}) · preset ${settings.preset}`
 );
 
+loadingProgress.report(45, 'loading.assets');
+
 await Promise.all([
     loadSprites(),
     loadVfx()
@@ -208,6 +214,8 @@ document.querySelector('#seed-label').textContent = seed;
 // =====================================================================
 // CAPAS DEL JUEGO
 // =====================================================================
+
+loadingProgress.report(70, 'loading.world');
 
 const worldLayer = new Container();
 
@@ -295,6 +303,8 @@ worldLayer.addChild(vfx.layer);
 // PIPELINE DE RENDER
 // =====================================================================
 
+loadingProgress.report(80, 'loading.pipeline');
+
 const pipeline = new RenderPipeline(app, {
 
     worldLayer,
@@ -319,6 +329,8 @@ worldLayer.addChild(brushCursor);
 // =====================================================================
 // SISTEMAS DE GAMEPLAY
 // =====================================================================
+
+loadingProgress.report(90, 'loading.systems');
 
 const enemies = new EnemyManager({
 
@@ -1395,13 +1407,19 @@ const inventory = new InventoryController(
 
 onAppStateChange((current, previous) => {
 
-    if (current === AppState.INVENTORY) {
+    if (
+        current === AppState.INVENTORY ||
+        current === AppState.TUTORIAL
+    ) {
 
         pauseSimulation();
 
     } else if (
 
-        previous === AppState.INVENTORY &&
+        (
+            previous === AppState.INVENTORY ||
+            previous === AppState.TUTORIAL
+        ) &&
 
         current === AppState.PLAYING
 
@@ -2641,7 +2659,11 @@ function frame(ticker) {
 
     // Pausa e inventario
 
-    if (paused) return false;
+    if (
+        paused ||
+        getAppState() === AppState.LOADING ||
+        getAppState() === AppState.TUTORIAL
+    ) return false;
 
 
     // Hit stop
