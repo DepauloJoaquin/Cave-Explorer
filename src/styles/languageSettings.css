@@ -1,0 +1,116 @@
+/* ==================================================
+   LANGUAGE SETTINGS
+   ================================================== */
+
+.language-settings {
+    display: flex;
+    flex-direction: column;
+
+    gap: 16px;
+
+    padding: 20px 0;
+}
+
+.language-settings h3 {
+    margin: 0;
+
+    color: #edf1ed;
+
+    font-size: 13px;
+    font-weight: 700;
+
+    text-transform: uppercase;
+    letter-spacing: .1em;
+}
+
+.language-settings-description {
+    margin: 0;
+
+    color: #91a5af;
+
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.language-settings-options {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 12px;
+}
+
+.language-settings-option {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: 12px;
+
+    min-height: 72px;
+
+    padding: 16px;
+
+    background: #14222c;
+
+    border: 1px solid #304751;
+    border-radius: 7px;
+
+    color: #91a5af;
+
+    font: inherit;
+
+    font-size: 14px;
+    font-weight: 650;
+
+    cursor: pointer;
+
+    transition:
+        background 120ms,
+        color 120ms,
+        border-color 120ms;
+}
+
+.language-settings-option:hover {
+    background: #20343d;
+
+    border-color: #9ad8d1;
+
+    color: #edf1ed;
+}
+
+.language-settings-option.active {
+    background: #203c3a;
+
+    border-color: #9ad8d1;
+
+    color: #9ad8d1;
+}
+
+.language-settings-option.active::before {
+    content: '✓';
+
+    color: #9ad8d1;
+}
+
+.language-settings-option:focus-visible {
+    outline: 2px solid #9ad8d1;
+
+    outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+
+    .language-settings-options {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .language-settings-option {
+        transition: none;
+    }
+}

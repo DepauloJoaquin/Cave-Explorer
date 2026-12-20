@@ -1,0 +1,251 @@
+/* ==================================================
+   PAUSE NAVIGATION
+   ================================================== */
+
+.pause-navigation-panel {
+    overflow: hidden;
+}
+
+.pause-navigation-panel [hidden] {
+    display: none !important;
+}
+
+.pause-navigation-panel[data-screen="home"] {
+    width: min(440px, 100%);
+    height: auto;
+
+    max-height: calc(100dvh - 32px);
+
+    background: #0c151e;
+
+    border: 1px solid #304751;
+    border-radius: 10px;
+
+    overflow-y: auto;
+}
+
+.pause-navigation-panel[data-screen="controls"] {
+    width: min(680px, 100%);
+    height: min(650px, calc(100dvh - 32px));
+}
+
+.pause-navigation-panel[data-screen="settings"] {
+    width: min(1120px, 100%);
+    height: min(800px, calc(100dvh - 32px));
+}
+
+
+/* ==================================================
+   NAVIGATION
+   ================================================== */
+
+.pause-home-navigation {
+    display: flex;
+    flex-direction: column;
+
+    gap: 10px;
+
+    padding: 26px;
+}
+
+.pause-nav-button {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+
+    width: 100%;
+    min-height: 54px;
+
+    padding: 14px 18px;
+
+    background: #14222c;
+
+    border: 1px solid #304751;
+    border-radius: 6px;
+
+    color: #edf1ed;
+
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 650;
+
+    text-align: left;
+
+    cursor: pointer;
+
+    transition:
+        background 150ms,
+        border-color 150ms,
+        color 150ms;
+}
+
+.pause-nav-button:hover {
+    background: #20343d;
+
+    border-color: #9ad8d1;
+
+    color: #9ad8d1;
+}
+
+.pause-nav-button.primary {
+    background: #24423e;
+
+    border-color: #9ad8d1;
+
+    color: #9ad8d1;
+}
+
+.pause-nav-button.primary:hover {
+    background: #315650;
+}
+
+.pause-nav-button.danger {
+    color: #ed7777;
+}
+
+.pause-nav-button.danger:hover {
+    background: #321f26;
+
+    border-color: #ed7777;
+}
+
+.pause-nav-button:focus-visible {
+    outline: 2px solid #9ad8d1;
+
+    outline-offset: 3px;
+}
+
+
+/* ==================================================
+   CONTROLS SCREEN
+   ================================================== */
+
+.pause-controls-screen {
+    flex: 1;
+
+    min-height: 0;
+
+    padding: 14px 24px;
+
+    overflow-y: auto;
+
+    scrollbar-width: thin;
+    scrollbar-color: #405d66 transparent;
+}
+
+.pause-controls-list {
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, 180px)
+        minmax(0, 1fr);
+
+    align-items: center;
+
+    gap: 0;
+
+    margin: 0;
+}
+
+.pause-controls-list dt,
+.pause-controls-list dd {
+    margin: 0;
+
+    padding: 13px 8px;
+
+    border-bottom: 1px solid #30475166;
+
+    font-size: 12px;
+    line-height: 1.5;
+
+    overflow-wrap: anywhere;
+}
+
+.pause-controls-list dt {
+    color: #9ad8d1;
+
+    font-weight: 700;
+}
+
+.pause-controls-list dd {
+    color: #91a5af;
+}
+
+
+/* ==================================================
+   FOOTER
+   ================================================== */
+
+.pause-navigation-footer {
+    display: flex;
+
+    align-items: center;
+    justify-content: flex-end;
+
+    flex-shrink: 0;
+
+    padding: 16px 24px;
+
+    background: #0a131b;
+
+    border-top: 1px solid #304751;
+}
+
+.pause-navigation-hint {
+    width: 100%;
+
+    color: #91a5af;
+
+    font-size: 11px;
+
+    text-align: center;
+
+    letter-spacing: .08em;
+}
+
+.pause-navigation-footer .pause-nav-button {
+    width: auto;
+
+    min-width: 120px;
+    min-height: 38px;
+
+    padding: 8px 16px;
+
+    font-size: 12px;
+}
+
+
+/* ==================================================
+   RESPONSIVE
+   ================================================== */
+
+@media (max-width: 550px) {
+
+    .pause-home-navigation {
+        padding: 18px;
+    }
+
+    .pause-nav-button {
+        min-height: 46px;
+    }
+
+    .pause-controls-list {
+        grid-template-columns:
+            minmax(0, 110px)
+            minmax(0, 1fr);
+    }
+
+    .pause-controls-screen {
+        padding: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .pause-nav-button {
+        transition: none;
+    }
+}

@@ -8,7 +8,7 @@ export default {
 
         title: 'Tools',
 
-        collapse: 'Show or hide (T)',
+        collapse: 'Show or hide (Tab)',
 
         brush: 'Brush',
 
@@ -29,7 +29,7 @@ export default {
 
         toolHint:
             'Right click: fire · Q/E: switch · ' +
-            'Wheel: flow · T: hide',
+            'Wheel: flow · Tab: inventory',
 
         cinematicOn:
             'Cinematic mode enabled',
@@ -50,14 +50,14 @@ export default {
 
         inventoryCategories: 'Ability categories',
 
-        inventoryClose: 'Close inventory (T / Esc)',
+        inventoryClose: 'Close inventory (Tab / Esc)',
 
         inventorySlots: 'Quick access',
 
         inventoryHint:
             'Select an ability and choose a slot to equip it.',
 
-        inventoryOpen: 'Open inventory (T)',
+        inventoryOpen: 'Open inventory (Tab)',
 
         inventoryButton: 'Inventory'
     },

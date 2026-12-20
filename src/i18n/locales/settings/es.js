@@ -7,7 +7,13 @@ export default {
         particles: 'Partículas',
         sound: 'Sonido',
         effects: 'Efectos',
-        controls: 'Controles'
+        controls: 'Controles',
+        language: 'Idioma'
+    },
+
+    language: {
+        title: 'Idioma de la interfaz',
+        description: 'Seleccioná el idioma del juego.'
     },
 
     actions: {
@@ -19,7 +25,7 @@ export default {
 
     pause: {
         title: 'Pausa',
-        resume: 'Continuar',
+        resume: 'Continuar partida',
         restart: 'Reiniciar partida',
         close: 'Cerrar menú'
     },
@@ -555,8 +561,8 @@ export default {
         },
 
         tools: {
-            keys: 'T',
-            description: 'Ocultar panel de herramientas'
+            keys: 'Tab',
+            description: 'Abrir o cerrar inventario'
         },
 
         zoom: {
@@ -581,7 +587,7 @@ export default {
 
         pause: {
             keys: 'Esc',
-            description: 'Pausa y configuración'
+            description: 'Cerrar inventario o abrir menú de pausa'
         }
     }
 };

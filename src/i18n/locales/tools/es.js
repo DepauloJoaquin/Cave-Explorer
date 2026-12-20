@@ -8,7 +8,7 @@ export default {
 
         title: 'Herramientas',
 
-        collapse: 'Mostrar u ocultar (T)',
+        collapse: 'Mostrar u ocultar (Tab)',
 
         brush: 'Pincel',
 
@@ -29,7 +29,7 @@ export default {
 
         toolHint:
             'Click derecho: disparar · Q/E: cambiar · ' +
-            'Rueda: caudal · T: ocultar',
+            'Rueda: caudal · Tab: inventario',
 
         cinematicOn:
             'Modo cinematográfico activado',
@@ -50,14 +50,14 @@ export default {
 
         inventoryCategories: 'Categorías de habilidades',
 
-        inventoryClose: 'Cerrar inventario (T / Esc)',
+        inventoryClose: 'Cerrar inventario (Tab / Esc)',
 
         inventorySlots: 'Acceso rápido',
 
         inventoryHint:
             'Seleccioná una habilidad y elegí una ranura para equiparla.',
 
-        inventoryOpen: 'Abrir inventario (T)',
+        inventoryOpen: 'Abrir inventario (Tab)',
 
         inventoryButton: 'Inventario'
     },

@@ -157,15 +157,18 @@ export class InventoryController {
             event.altKey ||
             event.metaKey;
 
+        // No interferir con atajos del navegador.
 
-        // Evitar que mantener Escape o T presionado
-        // active otro menú.
+        if (modified) return;
+
+        // Evitar aperturas y cierres por repeticion.
 
         if (key === this.blockedCloseKey) {
 
             if (event.repeat) {
 
                 event.preventDefault();
+
                 event.stopImmediatePropagation();
 
                 return;
@@ -181,7 +184,7 @@ export class InventoryController {
 
             if (
                 key === 'escape' ||
-                (key === 't' && !modified)
+                (key === 'tab' && !event.shiftKey)
             ) {
 
                 event.preventDefault();
@@ -197,7 +200,7 @@ export class InventoryController {
             }
 
 
-            if (key === 'tab') {
+            if (key === 'tab' && event.shiftKey) {
 
                 this.handleTabNavigation(event);
 
@@ -207,11 +210,7 @@ export class InventoryController {
 
             const match = /^Digit(\d)$/.exec(event.code);
 
-            if (
-                match &&
-                event.shiftKey &&
-                !modified
-            ) {
+            if (match && event.shiftKey) {
 
                 event.preventDefault();
 
@@ -230,8 +229,9 @@ export class InventoryController {
 
         if (
             state !== AppState.PLAYING ||
-            key !== 't' ||
-            modified
+            key !== 'tab' ||
+            event.shiftKey ||
+            !this.canOpen()
         ) {
 
             return;
@@ -249,14 +249,16 @@ export class InventoryController {
         }
 
         event.preventDefault();
+
         event.stopImmediatePropagation();
 
         if (!event.repeat) {
 
+            this.blockedCloseKey = key;
+
             this.open();
         }
     }
-
 
     // ==================================================
     // KEYBOARD ACCESSIBILITY

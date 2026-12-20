@@ -7,7 +7,13 @@ export default {
         particles: 'Particles',
         sound: 'Audio',
         effects: 'Effects',
-        controls: 'Controls'
+        controls: 'Controls',
+        language: 'Language'
+    },
+
+    language: {
+        title: 'Interface language',
+        description: 'Select the game language.'
     },
 
     actions: {
@@ -19,7 +25,7 @@ export default {
 
     pause: {
         title: 'Paused',
-        resume: 'Resume',
+        resume: 'Resume game',
         restart: 'Restart game',
         close: 'Close menu'
     },
@@ -555,8 +561,8 @@ export default {
         },
 
         tools: {
-            keys: 'T',
-            description: 'Hide tools panel'
+            keys: 'Tab',
+            description: 'Open or close inventory'
         },
 
         zoom: {
@@ -581,7 +587,7 @@ export default {
 
         pause: {
             keys: 'Esc',
-            description: 'Pause and settings'
+            description: 'Close inventory or open pause menu'
         }
     }
 };

@@ -70,7 +70,7 @@ export class InventoryView {
                     <div class="inventory-header-actions">
 
                         <div class="inventory-shortcuts">
-                            <kbd>T</kbd>
+                            <kbd>TAB</kbd>
                             <kbd>ESC</kbd>
                         </div>
 

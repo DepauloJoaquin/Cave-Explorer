@@ -1,4 +1,8 @@
-import { translate } from '../../i18n/i18n.js';
+import '../../styles/languageSettings.css';
+
+import { translate, getLanguage, onLanguageChange } from '../../i18n/i18n.js';
+
+import { LanguageSettingsView } from './LanguageSettingsView.js';
 import {
     SETTINGS_SCHEMA,
     SETTINGS_TABS,
@@ -33,6 +37,10 @@ export class SettingsView {
         );
 
         this.tab = 'graphics';
+
+        this.languageView = null;
+
+        this.unsubscribeLanguage = null;
 
         this.abortController = new AbortController();
     }
@@ -73,6 +81,10 @@ export class SettingsView {
     // ==================================================
 
     build(actions = {}) {
+
+        this.languageView?.destroy();
+
+        this.unsubscribeLanguage?.();
 
         this.textRegistry.clear();
 
@@ -119,13 +131,27 @@ export class SettingsView {
             this.footer
         );
 
-        for (const tab of SETTINGS_TABS) {
+        const tabs = [
+            ...SETTINGS_TABS,
+            {
+                id: 'language',
+                label: 'settings.tabs.language'
+            }
+        ];
+
+        for (const tab of tabs) {
 
             this.createTab(tab);
 
-            const section = tab.id === 'controls'
-                ? this.buildControls()
-                : this.buildSection(tab.id, actions);
+            const section = tab.id === 'language'
+
+                ? this.buildLanguage()
+
+                : tab.id === 'controls'
+
+                    ? this.buildControls()
+
+                    : this.buildSection(tab.id, actions);
 
             const heading = document.createElement('h2');
 
@@ -188,6 +214,12 @@ export class SettingsView {
         );
 
         this.showTab(this.tab);
+
+        this.unsubscribeLanguage = onLanguageChange(
+            () => this.refreshLanguage()
+        );
+
+        this.refreshLanguage();
     }
 
 
@@ -269,6 +301,17 @@ export class SettingsView {
 
         return section;
     }
+
+    buildLanguage() {
+
+        const section = this.createSection();
+
+        this.languageView =
+            new LanguageSettingsView(section);
+
+        return section;
+    }
+
 
     buildControls() {
 
@@ -397,6 +440,9 @@ export class SettingsView {
 
         this.tab = id;
 
+        this.footer.hidden =
+            id === 'language' || id === 'controls';
+
         for (const [tabId, button] of this.tabButtons) {
 
             const active = tabId === id;
@@ -524,6 +570,14 @@ export class SettingsView {
     // ==================================================
 
     destroy() {
+
+        this.languageView?.destroy();
+
+        this.unsubscribeLanguage?.();
+
+        this.languageView = null;
+
+        this.unsubscribeLanguage = null;
 
         this.abortController.abort();
 

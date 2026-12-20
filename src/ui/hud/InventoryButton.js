@@ -91,7 +91,7 @@ export class InventoryButton {
     refreshLanguage() {
 
         this.button.textContent =
-            `${toolText('inventoryButton')} [T]`;
+            `${toolText('inventoryButton')} [TAB]`;
 
         this.button.title =
             toolText('inventoryOpen');

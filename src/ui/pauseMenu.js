@@ -22,14 +22,35 @@ import {
     SettingsController
 } from './settings/SettingsController.js';
 
+import {
+    CONTROLS_SCHEMA
+} from './settings/settingsSchema.js';
+
+import '../styles/pauseNavigation.css';
+
+
+const PauseScreen = Object.freeze({
+
+    HOME: 'home',
+
+    SETTINGS: 'settings',
+
+    CONTROLS: 'controls'
+});
+
 
 export class PauseMenu {
 
     constructor({
+
         onOpen,
+
         onClose,
+
         onRestart,
+
         onMainMenu = null
+
     }) {
 
         this.onOpen = onOpen;
@@ -47,6 +68,10 @@ export class PauseMenu {
         this.leaving = false;
 
         this.destroyed = false;
+
+        this.screen = PauseScreen.HOME;
+
+        this.previousFocus = null;
 
         this.abortController = new AbortController();
 
@@ -76,8 +101,8 @@ export class PauseMenu {
 
         root.innerHTML = `
 
-            <div
-                class="pause-panel"
+            <section
+                class="pause-panel pause-navigation-panel"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="pause-title"
@@ -88,7 +113,7 @@ export class PauseMenu {
                     <div class="pause-heading">
 
                         <span class="pause-eyebrow">
-                            CAVE EXPLORER
+                            ◆ CAVE EXPLORER
                         </span>
 
                         <h2 id="pause-title"></h2>
@@ -98,49 +123,104 @@ export class PauseMenu {
                     <button
                         type="button"
                         class="pause-close"
+                        data-act="back"
                         data-sound="none"
-                        data-hover="on"
                     >
-                        Esc
+                        ESC
                     </button>
 
                 </header>
 
-                <div class="pause-settings-host"></div>
 
-                <footer class="pause-foot">
-
-                    <button
-                        type="button"
-                        class="pause-btn ghost"
-                        data-act="main-menu"
-                        data-sound="none"
-                        data-hover="on"
-                    ></button>
+                <nav class="pause-home-navigation">
 
                     <button
                         type="button"
-                        class="pause-btn ghost"
-                        data-act="restart"
-                        data-sound="ui_back"
-                    ></button>
-
-                    <button
-                        type="button"
-                        class="pause-btn primary"
+                        class="pause-nav-button primary"
                         data-act="resume"
                         data-sound="none"
-                        data-hover="on"
-                    ></button>
+                    >
+                        <span></span>
+                        <span aria-hidden="true">›</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="pause-nav-button"
+                        data-act="restart"
+                        data-sound="none"
+                    >
+                        <span></span>
+                        <span aria-hidden="true">›</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="pause-nav-button"
+                        data-act="settings"
+                        data-sound="none"
+                    >
+                        <span></span>
+                        <span aria-hidden="true">›</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="pause-nav-button"
+                        data-act="controls"
+                        data-sound="none"
+                    >
+                        <span></span>
+                        <span aria-hidden="true">›</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="pause-nav-button danger"
+                        data-act="main-menu"
+                        data-sound="none"
+                    >
+                        <span></span>
+                        <span aria-hidden="true">›</span>
+                    </button>
+
+                </nav>
+
+
+                <div
+                    class="pause-settings-host"
+                    hidden
+                ></div>
+
+
+                <div
+                    class="pause-controls-screen"
+                    hidden
+                >
+                    <dl class="pause-controls-list"></dl>
+                </div>
+
+
+                <footer class="pause-navigation-footer">
+
+                    <span class="pause-navigation-hint"></span>
+
+                    <button
+                        type="button"
+                        class="pause-nav-button"
+                        data-act="back"
+                        data-sound="none"
+                        hidden
+                    >
+                        <span class="pause-back-label"></span>
+                    </button>
 
                 </footer>
 
-            </div>
+            </section>
 
-            <div
-                class="pause-confirm-overlay"
-                hidden
-            >
+
+            <div class="pause-confirm-overlay" hidden>
 
                 <section
                     class="pause-confirm-panel"
@@ -165,7 +245,6 @@ export class PauseMenu {
                             class="pause-btn ghost"
                             data-act="cancel-exit"
                             data-sound="none"
-                            data-hover="on"
                         ></button>
 
                         <button
@@ -173,7 +252,6 @@ export class PauseMenu {
                             class="pause-btn danger"
                             data-act="confirm-exit"
                             data-sound="none"
-                            data-hover="on"
                         ></button>
 
                     </div>
@@ -187,50 +265,52 @@ export class PauseMenu {
 
         this.root = root;
 
-        this.panel = root.querySelector('.pause-panel');
+        const find = selector =>
+            root.querySelector(selector);
 
-        this.title = root.querySelector('#pause-title');
+        this.panel = find('.pause-panel');
 
-        this.closeButton = root.querySelector('.pause-close');
+        this.title = find('#pause-title');
 
-        this.resumeButton = root.querySelector(
-            '[data-act="resume"]'
+        this.navigation = find('.pause-home-navigation');
+
+        this.settingsHost = find('.pause-settings-host');
+
+        this.controlsScreen = find('.pause-controls-screen');
+
+        this.controlsList = find('.pause-controls-list');
+
+        this.hint = find('.pause-navigation-hint');
+
+        this.backButton = find(
+            '.pause-navigation-footer button'
         );
 
-        this.restartButton = root.querySelector(
-            '[data-act="restart"]'
-        );
+        this.closeButton = find('.pause-close');
 
-        this.mainMenuButton = root.querySelector(
-            '[data-act="main-menu"]'
-        );
+        this.resumeButton = find('[data-act="resume"]');
 
-        this.confirmOverlay = root.querySelector(
-            '.pause-confirm-overlay'
-        );
+        this.mainMenuButton = find('[data-act="main-menu"]');
 
-        this.confirmTitle = root.querySelector(
-            '#pause-confirm-title'
-        );
+        this.confirmOverlay = find('.pause-confirm-overlay');
 
-        this.confirmDescription = root.querySelector(
+        this.confirmTitle = find('#pause-confirm-title');
+
+        this.confirmDescription = find(
             '#pause-confirm-description'
         );
 
-        this.cancelExitButton = root.querySelector(
+        this.cancelExitButton = find(
             '[data-act="cancel-exit"]'
         );
 
-        this.confirmExitButton = root.querySelector(
+        this.confirmExitButton = find(
             '[data-act="confirm-exit"]'
         );
 
-        const settingsHost = root.querySelector(
-            '.pause-settings-host'
-        );
 
         this.settingsView = new SettingsView(
-            settingsHost
+            this.settingsHost
         );
 
         this.settingsController = new SettingsController(
@@ -245,13 +325,85 @@ export class PauseMenu {
                         busName: 'ui',
 
                         volume: settings.sfxVolume
-
                     });
                 }
             }
         );
 
         this.settingsController.init();
+
+        this.showScreen(PauseScreen.HOME);
+    }
+
+
+    // ==================================================
+    // NAVIGATION
+    // ==================================================
+
+    showScreen(screen) {
+
+        this.screen = screen;
+
+        const home = screen === PauseScreen.HOME;
+
+        this.panel.dataset.screen = screen;
+
+        this.navigation.hidden = !home;
+
+        this.settingsHost.hidden =
+            screen !== PauseScreen.SETTINGS;
+
+        this.controlsScreen.hidden =
+            screen !== PauseScreen.CONTROLS;
+
+        this.backButton.hidden = home;
+
+        this.hint.hidden = !home;
+
+        if (screen === PauseScreen.SETTINGS) {
+
+            this.refresh();
+        }
+
+        this.refreshLanguage();
+
+        if (this.open) {
+
+            if (home) {
+
+                this.resumeButton.focus({
+                    preventScroll: true
+                });
+
+            } else {
+
+                this.closeButton.focus({
+                    preventScroll: true
+                });
+            }
+        }
+    }
+
+
+    goBack() {
+
+        if (this.confirming) {
+
+            this.hideExitConfirmation();
+
+            return;
+        }
+
+        if (this.screen !== PauseScreen.HOME) {
+
+            this.showScreen(PauseScreen.HOME);
+
+            sound.play('ui_back');
+
+            return;
+        }
+
+        this.close();
     }
 
 
@@ -263,28 +415,61 @@ export class PauseMenu {
 
         const spanish = getLanguage() === 'es';
 
+        const labels = {
+
+            resume: 'settings.pause.resume',
+
+            restart: 'settings.pause.restart',
+
+            settings: 'menu.settings',
+
+            controls: 'menu.controls',
+
+            'main-menu': 'menu.mainMenu'
+        };
+
+
+        for (const [action, key] of Object.entries(labels)) {
+
+            const label = this.navigation.querySelector(
+                `[data-act="${action}"] span`
+            );
+
+            label.textContent = translate(key);
+        }
+
+
+        const titles = {
+
+            [PauseScreen.HOME]: 'settings.pause.title',
+
+            [PauseScreen.SETTINGS]: 'menu.settings',
+
+            [PauseScreen.CONTROLS]: 'menu.controls'
+        };
+
         this.title.textContent = translate(
-            'settings.pause.title'
+            titles[this.screen]
         );
 
-        this.resumeButton.textContent = translate(
-            'settings.pause.resume'
-        );
-
-        this.restartButton.textContent = translate(
-            'settings.pause.restart'
-        );
-
-        this.mainMenuButton.textContent = translate(
-            'menu.mainMenu'
-        );
+        this.backButton.querySelector('span').textContent =
+            translate('menu.back');
 
         this.closeButton.setAttribute(
 
             'aria-label',
 
-            translate('settings.pause.close')
+            this.screen === PauseScreen.HOME
+
+                ? translate('settings.pause.close')
+
+                : translate('menu.back')
         );
+
+        this.hint.textContent =
+
+            `ESC · ${translate('settings.pause.resume')}`;
+
 
         this.confirmTitle.textContent = spanish
 
@@ -296,7 +481,7 @@ export class PauseMenu {
         this.confirmDescription.textContent = spanish
 
             ? 'Se perderá el progreso de la partida actual. ' +
-              'Tus preferencias de configuración se conservarán.'
+              'Tus preferencias se conservarán.'
 
             : 'Your current game progress will be lost. ' +
               'Your settings will be preserved.';
@@ -314,6 +499,32 @@ export class PauseMenu {
             ? 'Volver al menú'
 
             : 'Return to menu';
+
+
+        this.renderControls();
+    }
+
+
+    renderControls() {
+
+        const fragment = document.createDocumentFragment();
+
+        for (const control of CONTROLS_SCHEMA) {
+
+            const keys = document.createElement('dt');
+
+            const description = document.createElement('dd');
+
+            keys.textContent = translate(control.keys);
+
+            description.textContent = translate(
+                control.description
+            );
+
+            fragment.append(keys, description);
+        }
+
+        this.controlsList.replaceChildren(fragment);
     }
 
 
@@ -328,161 +539,233 @@ export class PauseMenu {
             signal: this.abortController.signal
         };
 
-        this.closeButton.addEventListener(
 
-            'click',
+        this.root.addEventListener('click', event => {
 
-            () => this.close(),
+            if (this.destroyed || this.leaving) return;
 
-            options
-        );
+            const button = event.target.closest?.(
+                '[data-act]'
+            );
 
-        this.resumeButton.addEventListener(
+            if (!button || button.disabled) return;
 
-            'click',
+            this.handleAction(button.dataset.act);
 
-            () => this.close(),
+        }, options);
 
-            options
-        );
 
-        this.restartButton.addEventListener(
+        this.root.addEventListener('pointerdown', event => {
 
-            'click',
+            if (event.target === this.confirmOverlay) {
 
-            () => {
+                this.hideExitConfirmation();
 
-                if (this.confirming || this.leaving) return;
+            } else if (
+
+                event.target === this.root &&
+
+                !this.confirming
+
+            ) {
+
+                this.goBack();
+            }
+
+        }, options);
+
+
+        window.addEventListener('keydown', event => {
+
+            if (this.destroyed || this.leaving) return;
+
+            if (event.key === 'Tab' && this.open) {
+
+                this.handleFocusNavigation(event);
+
+                return;
+            }
+
+            if (
+
+                event.key !== 'Escape' ||
+
+                event.repeat ||
+
+                event.defaultPrevented
+
+            ) return;
+
+            const state = getAppState();
+
+            if (
+
+                state !== AppState.PLAYING &&
+
+                state !== AppState.PAUSED
+
+            ) return;
+
+            event.preventDefault();
+
+            if (this.open) {
+
+                this.goBack();
+
+            } else {
+
+                this.show();
+            }
+
+        }, options);
+    }
+
+
+    handleAction(action) {
+
+        if (
+
+            this.confirming &&
+
+            action !== 'cancel-exit' &&
+
+            action !== 'confirm-exit'
+
+        ) return;
+
+
+        switch (action) {
+
+            case 'resume':
+
+                this.close();
+
+                break;
+
+
+            case 'restart':
 
                 this.close();
 
                 this.onRestart?.();
-            },
 
-            options
+                break;
+
+
+            case 'settings':
+
+                this.showScreen(PauseScreen.SETTINGS);
+
+                sound.play('ui_open');
+
+                break;
+
+
+            case 'controls':
+
+                this.showScreen(PauseScreen.CONTROLS);
+
+                sound.play('ui_open');
+
+                break;
+
+
+            case 'back':
+
+                this.goBack();
+
+                break;
+
+
+            case 'main-menu':
+
+                this.showExitConfirmation();
+
+                break;
+
+
+            case 'cancel-exit':
+
+                this.hideExitConfirmation();
+
+                break;
+
+
+            case 'confirm-exit':
+
+                this.returnToMainMenu();
+
+                break;
+        }
+    }
+
+
+    // ==================================================
+    // ACCESSIBILITY
+    // ==================================================
+
+    handleFocusNavigation(event) {
+
+        const container = this.confirming
+
+            ? this.confirmOverlay
+
+            : this.panel;
+
+
+        const elements = Array.from(
+
+            container.querySelectorAll(
+
+                'button:not([disabled]), ' +
+
+                'input:not([disabled]), ' +
+
+                'select:not([disabled]), ' +
+
+                'textarea:not([disabled]), ' +
+
+                '[tabindex]:not([tabindex="-1"])'
+            )
+
+        ).filter(element =>
+
+            element.getClientRects().length > 0
         );
 
-        this.mainMenuButton.addEventListener(
+        if (!elements.length) {
 
-            'click',
+            event.preventDefault();
 
-            () => this.showExitConfirmation(),
+            return;
+        }
 
-            options
-        );
 
-        this.cancelExitButton.addEventListener(
+        const first = elements[0];
 
-            'click',
+        const last = elements[elements.length - 1];
 
-            () => this.hideExitConfirmation(),
+        const active = document.activeElement;
 
-            options
-        );
 
-        this.confirmExitButton.addEventListener(
+        if (!container.contains(active)) {
 
-            'click',
+            event.preventDefault();
 
-            () => this.returnToMainMenu(),
+            (event.shiftKey ? last : first).focus();
 
-            options
-        );
+        } else if (event.shiftKey && active === first) {
 
-        this.confirmOverlay.addEventListener(
+            event.preventDefault();
 
-            'pointerdown',
+            last.focus();
 
-            (event) => {
+        } else if (!event.shiftKey && active === last) {
 
-                if (event.target === this.confirmOverlay) {
+            event.preventDefault();
 
-                    this.hideExitConfirmation();
-                }
-            },
-
-            options
-        );
-
-        this.root.addEventListener(
-
-            'pointerdown',
-
-            (event) => {
-
-                if (
-                    event.target === this.root &&
-                    !this.confirming
-                ) {
-
-                    this.close();
-                }
-            },
-
-            options
-        );
-
-        window.addEventListener(
-
-            'keydown',
-
-            (event) => {
-
-                if (this.destroyed || this.leaving) return;
-
-                if (
-                    event.key === 'Tab' &&
-                    this.confirming
-                ) {
-
-                    event.preventDefault();
-
-                    const active = document.activeElement;
-
-                    if (active === this.cancelExitButton) {
-
-                        this.confirmExitButton.focus();
-
-                    } else {
-
-                        this.cancelExitButton.focus();
-                    }
-
-                    return;
-                }
-
-                if (
-                    event.key !== 'Escape' ||
-                    event.repeat
-                ) {
-
-                    return;
-                }
-
-                const state = getAppState();
-
-                if (
-                    state !== AppState.PLAYING &&
-                    state !== AppState.PAUSED
-                ) {
-
-                    return;
-                }
-
-                event.preventDefault();
-
-                if (this.confirming) {
-
-                    this.hideExitConfirmation();
-
-                    return;
-                }
-
-                this.toggle();
-            },
-
-            options
-        );
+            first.focus();
+        }
     }
 
 
@@ -495,7 +778,10 @@ export class PauseMenu {
         this.settingsController.refresh();
     }
 
+
     showTab(id) {
+
+        this.showScreen(PauseScreen.SETTINGS);
 
         this.settingsView.showTab(id);
     }
@@ -507,11 +793,7 @@ export class PauseMenu {
 
     showExitConfirmation() {
 
-        if (
-            !this.open ||
-            this.confirming ||
-            this.leaving
-        ) {
+        if (!this.open || this.confirming || this.leaving) {
 
             return;
         }
@@ -523,12 +805,12 @@ export class PauseMenu {
         this.confirmOverlay.hidden = false;
 
         this.cancelExitButton.focus({
-
             preventScroll: true
         });
 
         sound.play('ui_open');
     }
+
 
     hideExitConfirmation() {
 
@@ -541,22 +823,16 @@ export class PauseMenu {
         this.confirmOverlay.hidden = true;
 
         this.mainMenuButton.focus({
-
             preventScroll: true
         });
 
         sound.play('ui_close');
     }
 
+
     returnToMainMenu() {
 
-        if (
-            !this.confirming ||
-            this.leaving
-        ) {
-
-            return;
-        }
+        if (!this.confirming || this.leaving) return;
 
         this.leaving = true;
 
@@ -566,19 +842,12 @@ export class PauseMenu {
 
         sound.play('ui_back');
 
-        // No ejecutamos close() porque reanudaría el motor
-        // antes de abandonar la partida.
-
         if (this.onMainMenu) {
 
             this.onMainMenu();
 
             return;
         }
-
-        // Solución provisional:
-        // una recarga completa descarta el runtime actual
-        // y vuelve al menú conservando localStorage.
 
         window.location.reload();
     }
@@ -592,16 +861,9 @@ export class PauseMenu {
 
         if (this.destroyed || this.leaving) return;
 
-        if (this.confirming) {
-
-            this.hideExitConfirmation();
-
-            return;
-        }
-
         if (this.open) {
 
-            this.close();
+            this.goBack();
 
         } else {
 
@@ -609,29 +871,29 @@ export class PauseMenu {
         }
     }
 
+
     show() {
 
         if (
+
             this.open ||
+
             this.leaving ||
-            this.destroyed
-        ) {
 
-            return;
-        }
+            this.destroyed ||
 
-        if (getAppState() !== AppState.PLAYING) {
+            getAppState() !== AppState.PLAYING
 
-            return;
-        }
+        ) return;
+
+
+        this.previousFocus = document.activeElement;
 
         this.open = true;
 
-        this.refresh();
-
-        this.refreshLanguage();
-
         this.root.hidden = false;
+
+        this.showScreen(PauseScreen.HOME);
 
         requestAnimationFrame(() => {
 
@@ -641,11 +903,6 @@ export class PauseMenu {
             }
         });
 
-        this.resumeButton.focus({
-
-            preventScroll: true
-        });
-
         setAppState(AppState.PAUSED);
 
         sound.play('ui_open');
@@ -653,13 +910,10 @@ export class PauseMenu {
         this.onOpen?.();
     }
 
+
     close() {
 
-        if (
-            !this.open ||
-            this.leaving ||
-            this.destroyed
-        ) {
+        if (!this.open || this.leaving || this.destroyed) {
 
             return;
         }
@@ -672,11 +926,11 @@ export class PauseMenu {
 
         this.confirmOverlay.hidden = true;
 
-        sound.play('ui_close');
-
         this.root.classList.remove('visible');
 
         this.root.hidden = true;
+
+        sound.play('ui_close');
 
         if (getAppState() === AppState.PAUSED) {
 
@@ -684,6 +938,22 @@ export class PauseMenu {
         }
 
         this.onClose?.();
+
+
+        if (
+
+            this.previousFocus instanceof HTMLElement &&
+
+            this.previousFocus.isConnected
+
+        ) {
+
+            this.previousFocus.focus({
+                preventScroll: true
+            });
+        }
+
+        this.previousFocus = null;
     }
 
 
