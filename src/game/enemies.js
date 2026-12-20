@@ -1,3 +1,5 @@
+import { translate } from '../i18n/i18n.js';
+
 // =====================================================================
 // ENEMIGOS
 // =====================================================================
@@ -88,16 +90,16 @@ const REACTIONS = {
 
 // Texto, color y sonido de cada estado
 const STATUS_INFO = {
-    wet:     { label: '¡MOJADO!', color: 0x6cc4ff, sound: 'react_wet', tint: 0x9fd0ff },
-    burn:    { label: '¡SE QUEMA!', color: 0xff8a2a, sound: 'react_burn', tint: 0xffa060 },
-    corrode: { label: '¡CORROÍDO!', color: 0xc6ff3d, sound: 'react_corrode', tint: 0xd8ff80 },
-    sticky:  { label: '¡PEGAJOSO!', color: 0xc09050, sound: 'react_sticky', tint: 0x9a7a50 },
-    blind:   { label: '¡CEGADO!', color: 0xf0dca0, sound: 'react_blind', tint: 0xe8dcb8 },
-    salted:  { label: '¡SAL! ¡ARDE!', color: 0xffffff, sound: 'enemy_screech', tint: 0xffd0d0 },
-    scald:   { label: '¡ESCALDADO!', color: 0xffc0c0, sound: 'react_burn', tint: 0xffb0b0 },
-    drowsy:  { label: '¡ATONTADO!', color: 0xb8c4cc, sound: 'react_sticky', tint: 0xc0c8d0 },
-    float:   { label: '¡FLOTA!', color: 0xd6f0ff, sound: 'react_float', tint: 0xe0f4ff },
-    frozen:  { label: '¡CONGELADO!', color: 0x9af0ff, sound: 'react_freeze', tint: 0x9ae8ff }
+    wet:     { labelKey: 'enemies.status.wet', color: 0x6cc4ff, sound: 'react_wet', tint: 0x9fd0ff },
+    burn:    { labelKey: 'enemies.status.burn', color: 0xff8a2a, sound: 'react_burn', tint: 0xffa060 },
+    corrode: { labelKey: 'enemies.status.corrode', color: 0xc6ff3d, sound: 'react_corrode', tint: 0xd8ff80 },
+    sticky:  { labelKey: 'enemies.status.sticky', color: 0xc09050, sound: 'react_sticky', tint: 0x9a7a50 },
+    blind:   { labelKey: 'enemies.status.blind', color: 0xf0dca0, sound: 'react_blind', tint: 0xe8dcb8 },
+    salted:  { labelKey: 'enemies.status.salted', color: 0xffffff, sound: 'enemy_screech', tint: 0xffd0d0 },
+    scald:   { labelKey: 'enemies.status.scald', color: 0xffc0c0, sound: 'react_burn', tint: 0xffb0b0 },
+    drowsy:  { labelKey: 'enemies.status.drowsy', color: 0xb8c4cc, sound: 'react_sticky', tint: 0xc0c8d0 },
+    float:   { labelKey: 'enemies.status.float', color: 0xd6f0ff, sound: 'react_float', tint: 0xe0f4ff },
+    frozen:  { labelKey: 'enemies.status.frozen', color: 0x9af0ff, sound: 'react_freeze', tint: 0x9ae8ff }
 };
 
 const STATUS_NAMES = Object.keys(STATUS_INFO);
@@ -485,7 +487,7 @@ export class EnemyManager {
         // Interacciones entre estados
         if (name === 'wet' && status.burn > 0) {
             status.burn = 0;
-            this.label(e, '¡APAGADO!', 0x9fd0ff);
+            this.label(e, translate('enemies.status.extinguished'), 0x9fd0ff);
             sound.play('sizzle', { x: e.x, y: e.y, amount: 0.8 });
             spawnParticle('steam', e.x, e.y - HH - 9, 105, 0, -1);
         }
@@ -499,7 +501,7 @@ export class EnemyManager {
             if (status.frozen > 0) {
                 status.frozen = 0;
                 e.chill = 0;
-                this.label(e, '¡DESCONGELADO!', 0x9fd0ff);
+                this.label(e, translate('enemies.status.thawed'), 0x9fd0ff);
             }
             if (status.sticky > 0) duration *= 1.8;
         }
@@ -508,7 +510,7 @@ export class EnemyManager {
 
         if (isNew) {
             const info = STATUS_INFO[name];
-            this.label(e, info.label, info.color);
+            this.label(e, translate(info.labelKey), info.color);
             sound.play(info.sound, { x: e.x, y: e.y, channel: `${e.id}${name}` });
         }
     }
@@ -585,7 +587,7 @@ export class EnemyManager {
         if (element.key === 'ice' || element.key === 'dry_ice') {
             this.addChill(e, element.key === 'dry_ice' ? 1 : 0.55);
         } else if (e.state !== 'dead') {
-            this.label(e, element.key === 'wood' ? '¡TOC!' : '¡PUM!', 0xd8d0c0);
+            this.label(e, element.key === 'wood' ? translate('enemies.impact.wood') : translate('enemies.impact.solid'), 0xd8d0c0);
         }
     }
 

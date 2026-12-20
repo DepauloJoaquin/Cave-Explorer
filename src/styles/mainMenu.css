@@ -1,0 +1,707 @@
+
+/* =========================================
+   MAIN MENU — DESIGN SYSTEM
+   ========================================= */
+
+.main-menu {
+    --menu-bg: #080d15;
+    --menu-surface: #14222c;
+    --menu-accent: #9ad8d1;
+    --menu-text: #edf1ed;
+    --menu-muted: #91a5af;
+    --menu-border: #304751;
+
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+
+    overflow: auto;
+    isolation: isolate;
+
+    background: var(--menu-bg);
+    color: var(--menu-text);
+
+    font-family: inherit;
+}
+
+.main-menu *,
+.main-menu *::before,
+.main-menu *::after {
+    box-sizing: border-box;
+}
+
+.main-menu[hidden],
+.main-menu [hidden] {
+    display: none !important;
+}
+
+
+/* =========================================
+   BACKGROUND
+   ========================================= */
+
+.menu-background {
+    position: absolute;
+    inset: 0;
+    z-index: -3;
+
+    background:
+        radial-gradient(
+            ellipse at 78% 55%,
+            #264b50 0%,
+            transparent 45%
+        ),
+        linear-gradient(
+            135deg,
+            #080d15,
+            #15252f
+        );
+
+    pointer-events: none;
+}
+
+.menu-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+
+    background: linear-gradient(
+        90deg,
+        rgba(8, 13, 21, 0.99) 0%,
+        rgba(8, 13, 21, 0.94) 30%,
+        rgba(8, 13, 21, 0.50) 65%,
+        rgba(8, 13, 21, 0.10) 100%
+    );
+
+    pointer-events: none;
+}
+
+
+/* =========================================
+   HEADER
+   ========================================= */
+
+.menu-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 28px 5vw;
+}
+
+.menu-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+}
+
+.menu-brand-symbol {
+    color: var(--menu-accent);
+    font-size: 18px;
+
+    text-shadow: 0 0 16px #9ad8d166;
+}
+
+.menu-language {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    color: var(--menu-muted);
+}
+
+.menu-language button {
+    border: 1px solid transparent;
+    border-radius: 4px;
+
+    padding: 8px 12px;
+
+    background: transparent;
+    color: var(--menu-muted);
+
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+
+    cursor: pointer;
+
+    transition:
+        color 150ms ease,
+        border-color 150ms ease,
+        background 150ms ease;
+}
+
+.menu-language button:hover {
+    color: var(--menu-text);
+}
+
+.menu-language button.active {
+    border-color: var(--menu-border);
+    background: var(--menu-surface);
+    color: var(--menu-accent);
+}
+
+
+/* =========================================
+   CONTENT
+   ========================================= */
+
+.menu-content {
+    align-self: center;
+
+    width: min(100%, 660px);
+
+    padding: 36px 0 36px 8vw;
+}
+
+.menu-screen {
+    animation: menu-enter 220ms ease-out;
+}
+
+.menu-eyebrow {
+    display: block;
+
+    margin-bottom: 20px;
+
+    color: var(--menu-accent);
+
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+}
+
+.menu-title {
+    margin: 0;
+
+    color: var(--menu-text);
+
+    font-size: clamp(52px, 7vw, 112px);
+    font-weight: 900;
+
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+
+    text-shadow: 0 8px 40px #00000066;
+}
+
+.menu-title span {
+    display: block;
+}
+
+.menu-accent {
+    width: 52px;
+    height: 3px;
+
+    margin: 25px 0;
+
+    background: var(--menu-accent);
+
+    box-shadow: 0 0 16px #9ad8d133;
+}
+
+.menu-tagline {
+    margin: 0 0 36px;
+
+    color: var(--menu-muted);
+
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+
+/* =========================================
+   NAVIGATION BUTTONS
+   ========================================= */
+
+.menu-navigation {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    width: min(100%, 340px);
+}
+
+.menu-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    width: 100%;
+    min-height: 52px;
+
+    padding: 14px 20px;
+
+    border: 1px solid transparent;
+    border-radius: 4px;
+
+    background: transparent;
+    color: var(--menu-muted);
+
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-align: left;
+
+    cursor: pointer;
+
+    transition:
+        background 150ms ease,
+        color 150ms ease,
+        border-color 150ms ease,
+        transform 150ms ease;
+}
+
+.menu-button:hover:not(:disabled) {
+    border-color: var(--menu-border);
+    background: var(--menu-surface);
+    color: var(--menu-text);
+
+    transform: translateX(4px);
+}
+
+.menu-button-primary {
+    background: var(--menu-accent);
+    color: #10272b;
+
+    font-weight: 800;
+}
+
+.menu-button-primary:hover:not(:disabled) {
+    background: #b7ebe5;
+    color: #10272b;
+}
+
+.menu-button:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+.main-menu button:focus-visible,
+.main-menu input:focus-visible {
+    outline: 2px solid var(--menu-accent);
+    outline-offset: 4px;
+}
+
+
+/* =========================================
+   SECONDARY SCREENS
+   ========================================= */
+
+.menu-screen-title {
+    margin: 0 0 26px;
+
+    color: var(--menu-text);
+
+    font-size: clamp(28px, 4vw, 48px);
+    font-weight: 800;
+
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
+}
+
+.menu-panel {
+    width: min(100%, 460px);
+
+    padding: 20px;
+
+    border: 1px solid var(--menu-border);
+    border-radius: 6px;
+
+    background: rgba(20, 34, 44, 0.85);
+
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.menu-panel h3 {
+    color: var(--menu-text);
+    margin: 0 0 12px;
+}
+
+.menu-panel p {
+    color: var(--menu-muted);
+}
+
+.menu-option,
+.menu-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+
+    min-height: 46px;
+
+    padding: 10px 0;
+
+    border-bottom: 1px solid var(--menu-border);
+
+    color: var(--menu-text);
+}
+
+.menu-option:last-child,
+.menu-control:last-child {
+    border-bottom: none;
+}
+
+.menu-option input {
+    width: 18px;
+    height: 18px;
+
+    accent-color: var(--menu-accent);
+
+    cursor: pointer;
+}
+
+.menu-control kbd {
+    padding: 4px 8px;
+
+    border: 1px solid var(--menu-border);
+    border-radius: 4px;
+
+    color: var(--menu-accent);
+    background: var(--menu-bg);
+
+    font-size: 11px;
+}
+
+.menu-back {
+    width: min(100%, 180px);
+
+    margin-top: 20px;
+
+    border-color: var(--menu-border);
+}
+
+#menu-status {
+    max-width: 340px;
+
+    color: var(--menu-accent);
+
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+#menu-status:empty {
+    display: none;
+}
+
+
+/* =========================================
+   FOOTER
+   ========================================= */
+
+.menu-footer {
+    display: flex;
+    justify-content: space-between;
+
+    padding: 24px 5vw;
+
+    color: var(--menu-muted);
+
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+}
+
+
+/* =========================================
+   ANIMATION
+   ========================================= */
+
+@keyframes menu-enter {
+
+    from {
+        opacity: 0;
+        transform: translateX(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+
+/* =========================================
+   RESPONSIVE
+   ========================================= */
+
+@media (max-width: 600px) {
+
+    .menu-header {
+        padding: 20px;
+    }
+
+    .menu-brand {
+        font-size: 10px;
+    }
+
+    .menu-content {
+        padding: 28px 24px;
+    }
+
+    .menu-title {
+        font-size: clamp(42px, 10vw, 70px);
+    }
+
+    .menu-footer {
+        padding: 20px;
+
+        font-size: 9px;
+    }
+
+    .menu-overlay {
+        background: rgba(8, 13, 21, 0.65);
+    }
+
+    .menu-control {
+        flex-wrap: wrap;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .main-menu *,
+    .main-menu *::before,
+    .main-menu *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* ==================================================
+   MENU BACKGROUND SYSTEM
+   ================================================== */
+
+.menu-background {
+
+    position: absolute;
+
+    inset: 0;
+
+    z-index: -3;
+
+    overflow: hidden;
+
+    pointer-events: none;
+
+    background: #080d15;
+}
+
+
+/* ==================================================
+   BACKGROUND MEDIA
+   ================================================== */
+
+.menu-background-image,
+.menu-background-video {
+
+    position: absolute;
+
+    inset: 0;
+
+    width: 100%;
+
+    height: 100%;
+
+    object-fit: cover;
+
+    object-position: center;
+
+    pointer-events: none;
+
+    user-select: none;
+    filter: brightness(1.10) contrast(1.05) saturate(1.12);
+}
+
+
+.menu-background-image {
+
+    z-index: 0;
+}
+
+
+.menu-background-video {
+
+    z-index: 1;
+
+    opacity: 0;
+
+    transition: opacity 900ms ease;
+    filter: brightness(1.10) contrast(1.05) saturate(1.12);
+}
+
+
+.menu-background-video.is-visible {
+
+    opacity: 1;
+}
+
+
+/* ==================================================
+   CINEMATIC OVERLAY
+   ================================================== */
+
+.menu-overlay {
+
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+
+    background:
+        linear-gradient(
+            90deg,
+            rgba(8, 13, 21, 0.95) 0%,
+            rgba(8, 13, 21, 0.75) 22%,
+            rgba(8, 13, 21, 0.30) 45%,
+            rgba(8, 13, 21, 0.05) 75%,
+            transparent 100%
+        ),
+
+        linear-gradient(
+            0deg,
+            rgba(8, 13, 21, 0.45) 0%,
+            transparent 25%,
+            transparent 85%,
+            rgba(8, 13, 21, 0.15) 100%
+        );
+}
+
+
+/* ==================================================
+   RESPONSIVE BACKGROUND
+   ================================================== */
+
+@media (max-width: 768px) {
+
+    .menu-overlay {
+
+        background:
+
+            linear-gradient(
+                90deg,
+                rgba(8, 13, 21, 0.92),
+                rgba(8, 13, 21, 0.55)
+            ),
+
+            linear-gradient(
+                0deg,
+                rgba(8, 13, 21, 0.85),
+                transparent 60%
+            );
+    }
+}
+
+
+/* ==================================================
+   ACCESSIBILITY
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .menu-background-video {
+
+        transition: none;
+    }
+}
+
+/* ==================================================
+   DEVELOPER CREDITS
+   ================================================== */
+
+.credits-developer {
+    margin-top: 24px;
+
+    padding: 24px 0;
+
+    border-top: 1px solid var(--menu-border);
+    border-bottom: 1px solid var(--menu-border);
+}
+
+.credits-role {
+    color: var(--menu-muted);
+
+    font-size: 10px;
+    font-weight: 600;
+
+    letter-spacing: .18em;
+    text-transform: uppercase;
+}
+
+.credits-developer h3 {
+    margin: 8px 0 !important;
+
+    color: var(--menu-accent);
+
+    font-size: 28px;
+    font-weight: 800;
+
+    letter-spacing: .04em;
+}
+
+.credits-contributions {
+    display: flex;
+    flex-direction: column;
+
+    gap: 10px;
+
+    margin: 20px 0 0;
+    padding: 0;
+
+    list-style: none;
+}
+
+.credits-contributions li {
+    display: flex;
+
+    align-items: flex-start;
+
+    gap: 10px;
+
+    color: var(--menu-text);
+
+    font-size: 12px;
+}
+
+.credits-contributions li::before {
+    content: '';
+
+    display: block;
+    flex-shrink: 0;
+
+    width: 6px;
+    height: 6px;
+
+    margin-top: 7px;
+
+    background: var(--menu-accent);
+
+    transform: rotate(45deg);
+}
+
+.credits-technology {
+    padding-top: 20px;
+}
+
+.credits-technology p {
+    font-size: 12px;
+}
+
+.menu-screen[data-screen="credits"] .menu-panel {
+    max-height: 65dvh;
+    overflow-y: auto;
+
+    scrollbar-width: thin;
+}

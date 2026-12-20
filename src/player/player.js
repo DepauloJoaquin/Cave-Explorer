@@ -26,6 +26,23 @@ const HAND_Y = 1;
 const WEAPON_ANCHOR_X = 0.36;
 const WEAPON_ANCHOR_Y = 0.62;
 
+import {
+  AppState,
+  onAppStateChange
+} from '../core/appState.js';
+
+import {
+  canHandleKeyboard
+} from '../core/input/KeyboardPolicy.js';
+
+const MOVEMENT_KEYS = new Set([
+  'w', 'a', 's', 'd', ' ',
+  'arrowup',
+  'arrowdown',
+  'arrowleft',
+  'arrowright'
+]);
+
 export class Player {
   constructor(x, y, terrain) {
     this.terrain = terrain;
@@ -56,22 +73,69 @@ export class Player {
     this.buildGraphics();
     this.respawn(x, y);
 
-    window.addEventListener('keydown', (event) => {
-      const key = event.key.toLowerCase();
-      if (['w', 'a', 's', 'd', ' '].includes(key)) {
-        event.preventDefault();
-      }
-      this.keys.add(key);
-    });
+    this.inputAbortController = new AbortController();
 
-    window.addEventListener('keyup', (event) => {
+    this.bindInput();
+
+    this.unsubscribeInputState = onAppStateChange(
+      state => {
+        if (state !== AppState.PLAYING) {
+          this.keys.clear();
+        }
+      }
+    );
+  }
+
+  // ---------------------------------------------------------------
+  // INPUT
+  // ---------------------------------------------------------------
+
+  bindInput() {
+
+    const options = {
+      signal: this.inputAbortController.signal
+    };
+
+    window.addEventListener('keydown', event => {
+
+      const key = event.key.toLowerCase();
+
+      if (!MOVEMENT_KEYS.has(key)) return;
+
+      if (!canHandleKeyboard(event, {
+        allowRepeat: true
+      })) return;
+
+      event.preventDefault();
+
+      this.keys.add(key);
+
+    }, options);
+
+    window.addEventListener('keyup', event => {
+
       this.keys.delete(event.key.toLowerCase());
-    });
+
+    }, options);
 
     window.addEventListener('blur', () => {
+
       this.keys.clear();
-    });
+
+    }, options);
   }
+
+  destroyInput() {
+
+    this.inputAbortController.abort();
+
+    this.unsubscribeInputState?.();
+
+    this.unsubscribeInputState = null;
+
+    this.keys.clear();
+  }
+
 
   buildGraphics() {
     this.graphic = new Container();

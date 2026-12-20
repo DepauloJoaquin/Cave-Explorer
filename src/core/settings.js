@@ -111,6 +111,8 @@ export const PARTICLE_DEFAULTS = {
 };
 
 const DEFAULTS = {
+    showTutorial: true,
+    language: 'es',
     preset: DEFAULT_PRESET,
     ...PRESETS[DEFAULT_PRESET],
     ...CAMERA_DEFAULTS,
@@ -133,6 +135,16 @@ const DEFAULTS = {
     caveReverb: true,       // eco de la cueva en efectos y ambiente
     backgroundAudio: false, // seguir sonando con la ventana en segundo plano
     maxVoices: 32,          // sonidos simultáneos como máximo
+
+
+    // Main menu audio
+    menuMusicEnabled: true,
+    menuMusicVolume: 0.5,
+
+    menuSfxEnabled: true,
+    menuSfxVolume: 0.5,
+
+    menuBackgroundMode: 'auto',
 
     // Efectos
     vfx: true,            // animaciones pixelfx (explosiones, chispas...)
@@ -190,31 +202,51 @@ function load() {
 export const settings = { ...DEFAULTS };
 const listeners = new Set();
 let saved = load();
+let initialized = false;
 
 // Se llama una vez al arrancar, cuando ya se conoce la GPU
-export function initSettings(gpu) {
+export function initPreferences() {
+    if (initialized) return settings;
+
     if (saved) {
         Object.assign(settings, DEFAULTS, saved);
-        // Configuración vieja: aplicar una vez los nuevos valores por defecto
+
         if (saved.settingsVersion !== SETTINGS_VERSION) {
-            if ((saved.settingsVersion ?? 1) < 2) Object.assign(settings, DEFAULT_PATCH);
-            // Versión 3: física nueva de los presets (Ultra tenía 4
-            // subpasos y zona 2: ~27 FPS con el zoom alejado). Solo se
-            // toca la física del preset elegido; gráficos y demás quedan.
-            const preset = PRESETS[settings.preset];
-            if (preset) {
-                settings.particleIterations = preset.particleIterations;
-                settings.particleZone = preset.particleZone;
-                settings.chunkMargin = preset.chunkMargin;
+
+            if ((saved.settingsVersion ?? 1) < 2) {
+                Object.assign(settings, DEFAULT_PATCH);
             }
-            settings.gpu = gpu;
+
+            const preset = PRESETS[settings.preset];
+
+            if (preset) {
+                settings.particleIterations =
+                    preset.particleIterations;
+
+                settings.particleZone =
+                    preset.particleZone;
+
+                settings.chunkMargin =
+                    preset.chunkMargin;
+            }
+
             persist();
         }
+
     } else {
-        // Todo al mínimo (ver DEFAULT_PRESET); gpu.preset queda como sugerencia
         Object.assign(settings, DEFAULTS);
     }
+
+    initialized = true;
+
+    return settings;
+}
+
+export function initSettings(gpu) {
+    initPreferences();
+
     settings.gpu = gpu;
+
     return settings;
 }
 

@@ -121,3 +121,15 @@ npm run preview
 ## Collaboration
 
 Cave Explorer is a team project. The gameplay, enemy pathfinding, graphics, and audio described in the overview are shared project features rather than claims of individual authorship. My confirmed contributions were modular architecture, spatial hashing optimization, chunk-indexed thermal processing, and benchmark-driven performance analysis. The rendering pipeline and 2D ray-traced lighting were developed by my teammate.
+
+
+## Technical Documentation
+
+The following documents describe the project's architecture, modular systems and UI/UX redesign.
+
+| Documentation | Description |
+|---|---|
+| [Software Architecture](docs/ARCHITECTURE.md) | Technical architecture, subsystems, design patterns and responsibilities. |
+| [UI/UX Redesign](docs/UI_UX_REDESIGN.md) | Interface redesign, modularization, implementation decisions and development progress. |
+
+The project combines procedural generation, particle physics, thermal simulation and real-time rendering with a modular application architecture.
