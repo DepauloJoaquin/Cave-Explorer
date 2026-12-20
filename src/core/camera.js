@@ -30,11 +30,7 @@ export class Camera {
 
       this.keys.add(k);
 
-      // F: pantalla completa
-      if (k === 'f' && !e.repeat) {
-        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
-        else document.exitFullscreen?.();
-      }
+      
     });
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
