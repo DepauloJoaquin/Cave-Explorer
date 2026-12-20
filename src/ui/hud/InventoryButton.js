@@ -1,8 +1,29 @@
+import {
+    onLanguageChange
+} from '../../i18n/i18n.js';
+
+import {
+    toolText
+} from '../../i18n/toolLocalization.js';
+
+
 export class InventoryButton {
 
-    constructor(root) {
+    constructor(root, onOpen) {
+
+        this.onOpen = onOpen;
+
+        this.abortController = new AbortController();
 
         this.build(root);
+
+        this.bindEvents();
+
+        this.refreshLanguage();
+
+        this.unsubscribeLanguage = onLanguageChange(
+            () => this.refreshLanguage()
+        );
     }
 
 
@@ -14,36 +35,73 @@ export class InventoryButton {
 
         const element = document.createElement('div');
 
-        element.className = 'exploration-inventory-access';
-
+        element.className =
+            'exploration-inventory-access';
 
         const header = document.createElement('div');
 
-        // Compatibilidad temporal con GameRuntime.
-
         header.className =
-            'tool-header exploration-inventory-header';
+            'exploration-inventory-header';
 
+        const button = document.createElement('button');
 
-        const anchor = document.createElement('span');
+        button.type = 'button';
 
-        anchor.hidden = true;
+        button.className = 'sound-toggle';
 
-        anchor.setAttribute('aria-hidden', 'true');
+        button.dataset.hover = 'on';
 
+        button.dataset.sound = 'none';
 
-        header.appendChild(anchor);
+        header.appendChild(button);
 
         element.appendChild(header);
 
         root.appendChild(element);
 
-
         this.element = element;
 
-        this.header = header;
+        this.button = button;
+    }
 
-        this.anchor = anchor;
+
+    // ==================================================
+    // EVENTS
+    // ==================================================
+
+    bindEvents() {
+
+        this.button.addEventListener(
+
+            'click',
+
+            () => this.onOpen?.(),
+
+            {
+                signal: this.abortController.signal
+            }
+        );
+    }
+
+
+    // ==================================================
+    // LOCALIZATION
+    // ==================================================
+
+    refreshLanguage() {
+
+        this.button.textContent =
+            `${toolText('inventoryButton')} [T]`;
+
+        this.button.title =
+            toolText('inventoryOpen');
+
+        this.button.setAttribute(
+
+            'aria-label',
+
+            toolText('inventoryOpen')
+        );
     }
 
 
@@ -52,6 +110,14 @@ export class InventoryButton {
     // ==================================================
 
     destroy() {
+
+        this.abortController.abort();
+
+        this.unsubscribeLanguage?.();
+
+        this.unsubscribeLanguage = null;
+
+        this.onOpen = null;
 
         this.element.remove();
     }

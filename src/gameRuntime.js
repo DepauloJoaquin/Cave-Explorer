@@ -111,7 +111,9 @@ import {
     ToolChangeType
 } from './tools/ToolController.js';
 
-import { ToolPanel } from './ui/toolPanel.js';
+import { ProbeView } from './ui/hud/ProbeView.js';
+import { InventoryButton } from './ui/hud/InventoryButton.js';
+import { DebugController } from './debug/DebugController.js';
 import { Hotbar } from './ui/hotbar.js';
 
 import {
@@ -135,12 +137,9 @@ import { sound } from './audio/sound.js';
 import { setupUiSounds } from './ui/uiSounds.js';
 import { HudTranslator } from './ui/hudTranslator.js';
 
-import {
-    translate,
-    onLanguageChange
-} from './i18n/i18n.js';
+import { onLanguageChange } from './i18n/i18n.js';
 
-import { toolText } from './i18n/toolLocalization.js';
+import './styles/explorationHud.css';
 
 import './styles/inventory.css';
 
@@ -408,15 +407,26 @@ const chunksEl = document.querySelector('#chunk-count');
 const toolController = new ToolController();
 
 
-// Panel anterior: se conserva temporalmente para
-// el sensor de temperatura y los controles de depuración.
+// HUD de exploracion.
 
-const toolPanel = new ToolPanel(
+const explorationHud = document.createElement('div');
 
-    document.body,
+explorationHud.className = 'exploration-hud';
 
-    toolController
+document.body.appendChild(explorationHud);
+
+const probeView = new ProbeView(explorationHud);
+
+const debugController = new DebugController(
+    explorationHud
 );
+
+const unsubscribeHudLanguage = onLanguageChange(() => {
+
+    probeView.refreshLanguage();
+
+    debugController.refreshLanguage();
+});
 
 
 weapon.setTool(toolController.active);
@@ -1402,63 +1412,14 @@ onAppStateChange((current, previous) => {
 });
 
 
-// Botón de acceso al inventario.
-// Se reutiliza temporalmente el encabezado del panel anterior.
+// Acceso al inventario.
 
-const inventoryButton = document.createElement('button');
+const inventoryButton = new InventoryButton(
 
-inventoryButton.type = 'button';
+    explorationHud,
 
-inventoryButton.className = 'sound-toggle';
-
-inventoryButton.dataset.hover = 'on';
-
-inventoryButton.dataset.sound = 'none';
-
-
-function refreshInventoryButton() {
-
-    inventoryButton.textContent =
-
-        `${toolText('inventoryButton')} [T]`;
-
-
-    inventoryButton.title =
-
-        toolText('inventoryOpen');
-
-
-    inventoryButton.setAttribute(
-
-        'aria-label',
-
-        toolText('inventoryOpen')
-    );
-}
-
-
-refreshInventoryButton();
-
-
-inventoryButton.addEventListener('click', () => {
-
-    inventory.open();
-});
-
-
-toolPanel.panel.querySelector(
-
-    '.tool-header'
-
-)?.insertBefore(
-
-    inventoryButton,
-
-    toolPanel.collapseButton
+    () => inventory.open()
 );
-
-
-onLanguageChange(refreshInventoryButton);
 
 
 // =====================================================================
@@ -1650,7 +1611,7 @@ const gridOverlay = new GridOverlay(
 );
 
 
-toolPanel.addToggle(
+debugController.addToggle(
 
     'Grilla de celdas',
 
@@ -1665,7 +1626,7 @@ toolPanel.addToggle(
 );
 
 
-toolPanel.addToggle(
+debugController.addToggle(
 
     'Chunks',
 
@@ -1680,7 +1641,7 @@ toolPanel.addToggle(
 );
 
 
-toolPanel.addToggle(
+debugController.addToggle(
 
     'Greedy meshing',
 
@@ -2125,7 +2086,7 @@ function updateScene(dt) {
         hudTranslator.setChunks(terrain.count);
 
 
-        toolPanel.showProbe(
+        probeView.update(
 
             simulation.probe(...mouseWorld())
         );
@@ -2317,7 +2278,9 @@ window.game = {
 
     player,
 
-    toolPanel,
+    probeView,
+    debugController,
+    inventoryButton,
 
     toolController,
 
@@ -3779,13 +3742,13 @@ window.addEventListener('keydown', event => {
 
     if (key === 'q' && !event.repeat) {
 
-        toolPanel.cycle(-1);
+        toolController.cycle(-1);
     }
 
 
     if (key === 'e' && !event.repeat) {
 
-        toolPanel.cycle(1);
+        toolController.cycle(1);
     }
 
 
