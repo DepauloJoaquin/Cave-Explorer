@@ -1,6 +1,7 @@
 import './styles/pauseConfirmation.css';
 
 import './styles/gameHud.css';
+import './styles/deathScreen.css';
 
 import {
     initPreferences

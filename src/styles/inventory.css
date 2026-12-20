@@ -2,8 +2,6 @@
    CAVE EXPLORER - INVENTORY
    ================================================== */
 
-@import './deathScreen.css';
-
 :root {
     --inventory-bg: #0a121a;
     --inventory-surface: #14222c;

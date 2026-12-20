@@ -520,304 +520,15 @@
 
 
 /* ==================================================
-   TOOL PANEL
-   ================================================== */
-
-.tool-panel {
-
-    top: 82px;
-    right: 24px;
-
-    width: 270px;
-
-    max-height: calc(100dvh - 210px);
-
-    background: var(--hud-bg);
-
-    border: 1px solid var(--hud-border);
-
-    border-radius: var(--hud-radius);
-
-    box-shadow: var(--hud-shadow);
-
-    color: var(--hud-text);
-}
-
-.tool-header {
-
-    padding: 13px;
-
-    border-bottom: 1px solid var(--hud-border);
-}
-
-.tool-header b {
-
-    color: var(--hud-accent);
-
-    font-size: 11px;
-
-    letter-spacing: .13em;
-}
-
-.tool-collapse {
-
-    width: 28px;
-    height: 28px;
-
-    background: var(--hud-surface);
-
-    border: 1px solid var(--hud-border);
-
-    border-radius: 5px;
-
-    color: var(--hud-accent);
-
-    font-size: 15px;
-}
-
-.tool-collapse:hover {
-
-    border-color: var(--hud-accent);
-}
-
-.tool-body {
-
-    padding: 12px;
-
-    scrollbar-width: thin;
-
-    scrollbar-color:
-        var(--hud-border)
-        transparent;
-}
-
-
-/* ==================================================
-   ACTIVE TOOL
-   ================================================== */
-
-.tool-active {
-
-    gap: 12px;
-
-    padding: 12px;
-
-    background: var(--hud-surface);
-
-    border: 1px solid var(--hud-border);
-
-    border-radius: 6px;
-}
-
-.tool-active b {
-
-    color: var(--hud-text);
-
-    font-size: 13px;
-}
-
-.tool-active small {
-
-    margin-top: 4px;
-
-    color: var(--hud-muted);
-
-    line-height: 1.5;
-}
-
-.tool-swatch {
-
-    width: 28px;
-    height: 28px;
-
-    border-radius: 5px;
-}
-
-.tool-brush {
-
-    margin: 16px 0 10px;
-
-    color: var(--hud-muted);
-
-    gap: 10px;
-}
-
-.tool-brush input {
-
-    accent-color: var(--hud-accent);
-}
-
-.tool-brush output {
-
-    color: var(--hud-text);
-
-    font-size: 11px;
-}
-
-
-/* ==================================================
-   TOOL GROUPS
-   ================================================== */
-
-.tool-groups h3 {
-
-    margin: 16px 0 8px;
-
-    color: var(--hud-muted);
-
-    font-size: 9px;
-
-    font-weight: 700;
-
-    letter-spacing: .12em;
-}
-
-.tool-grid {
-
-    gap: 6px;
-}
-
-.tool-button {
-
-    min-height: 34px;
-
-    padding: 7px;
-
-    gap: 8px;
-
-    background: var(--hud-surface);
-
-    border: 1px solid var(--hud-border);
-
-    border-radius: 5px;
-
-    color: var(--hud-text);
-
-    font-size: 11px;
-
-    transition:
-        background 120ms,
-        border-color 120ms;
-}
-
-.tool-button:hover {
-
-    background: #20323d;
-
-    border-color: var(--tool-color);
-}
-
-.tool-button.active {
-
-    background: color-mix(
-        in srgb,
-        var(--tool-color) 15%,
-        #14222c
-    );
-
-    border-color: var(--tool-color);
-
-    box-shadow: none;
-}
-
-.tool-dot {
-
-    width: 18px;
-    height: 18px;
-
-    border-radius: 4px;
-
-    font-size: 11px;
-}
-
-.tool-probe {
-
-    padding: 10px;
-
-    background: var(--hud-surface);
-
-    border: 1px solid var(--hud-border);
-
-    border-radius: 5px;
-}
-
-.tool-probe .probe-label {
-
-    color: var(--hud-muted);
-}
-
-.tool-probe b {
-
-    color: var(--hud-text);
-}
-
-.tool-hint {
-
-    margin-top: 12px;
-
-    color: var(--hud-muted);
-
-    line-height: 1.5;
-}
-
-
-/* ==================================================
    KEYBOARD ACCESSIBILITY
    ================================================== */
 
 .hotbar-slot:focus-visible,
-.tool-button:focus-visible,
-.tool-collapse:focus-visible,
 .sound-toggle:focus-visible {
 
     outline: 2px solid var(--hud-accent);
 
     outline-offset: 3px;
-}
-
-
-/* ==================================================
-   DEATH SCREEN
-   ================================================== */
-
-.death-screen {
-
-    background: radial-gradient(
-        ellipse at center,
-        #271619bb,
-        #080d15f5
-    );
-
-    gap: 16px;
-}
-
-.death-title {
-
-    color: var(--hud-danger);
-
-    font-size: clamp(24px, 4vw, 44px);
-
-    letter-spacing: .16em;
-
-    text-shadow: none;
-
-    text-align: center;
-}
-
-.death-sub {
-
-    color: var(--hud-muted);
-
-    font-size: 12px;
-
-    text-align: center;
-}
-
-.death-kills {
-
-    color: var(--hud-accent);
-
-    font-size: 12px;
 }
 
 
@@ -830,7 +541,6 @@ body.cinematic-mode .vitals,
 body.cinematic-mode .help,
 body.cinematic-mode .corner-label,
 body.cinematic-mode .hotbar,
-body.cinematic-mode .tool-panel,
 body.cinematic-mode .damage-vignette,
 body.cinematic-mode .death-screen {
 
@@ -852,12 +562,7 @@ body.cinematic-mode #game canvas {
 
 @media (max-width: 1000px) {
 
-    .tool-panel {
-
-        width: 235px;
-    }
-
-    .hotbar-slot {
+.hotbar-slot {
 
         width: 46px;
         height: 54px;
@@ -892,15 +597,7 @@ body.cinematic-mode #game canvas {
         padding: 10px;
     }
 
-    .tool-panel {
-
-        top: 64px;
-        right: 12px;
-
-        width: 210px;
-    }
-
-    .coordinates {
+.coordinates {
 
         padding: 8px;
 
@@ -953,7 +650,6 @@ body.cinematic-mode #game canvas {
     .health-fill,
     .health-ghost,
     .hotbar-slot,
-    .tool-button,
     .death-screen {
 
         transition: none;
