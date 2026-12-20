@@ -6,21 +6,18 @@ import {
 } from '../core/appState.js';
 
 import {
+    canHandleKeyboard,
+    isCinematicMode
+} from '../core/input/KeyboardPolicy.js';
+
+import {
     toolText,
     getDebugLabel
 } from '../i18n/toolLocalization.js';
 
 
-// ==================================================
-// CONSTANTS
-// ==================================================
-
 const DEBUG_PANEL_KEY = 'F9';
 
-
-// ==================================================
-// DEBUG CONTROLLER
-// ==================================================
 
 export class DebugController {
 
@@ -51,10 +48,11 @@ export class DebugController {
         panel.hidden = true;
 
         panel.innerHTML = `
-
             <header class="exploration-debug-header">
 
-                <strong class="exploration-debug-title"></strong>
+                <strong
+                    class="exploration-debug-title"
+                ></strong>
 
                 <span class="exploration-debug-key">
                     ${DEBUG_PANEL_KEY}
@@ -63,7 +61,6 @@ export class DebugController {
             </header>
 
             <div class="exploration-debug-controls"></div>
-
         `;
 
         root.appendChild(panel);
@@ -91,7 +88,6 @@ export class DebugController {
             signal: this.abortController.signal
         };
 
-
         window.addEventListener(
 
             'keydown',
@@ -100,7 +96,6 @@ export class DebugController {
 
             options
         );
-
 
         this.controls.addEventListener(
 
@@ -128,42 +123,18 @@ export class DebugController {
 
         return getAppState() === AppState.PLAYING
 
-            && !document.body.classList.contains(
-                'cinematic-mode'
-            );
+            && !isCinematicMode();
     }
 
 
     handleKeyboard(event) {
 
-        if (!this.canInteract()) return;
+        if (!canHandleKeyboard(event, {
 
-        if (
+            allowCinematic: false
 
-            event.repeat ||
+        })) return;
 
-            event.ctrlKey ||
-
-            event.altKey ||
-
-            event.metaKey
-
-        ) return;
-
-
-        if (
-
-            event.target instanceof HTMLElement &&
-
-            event.target.closest(
-
-                'input, select, textarea, [contenteditable]'
-            )
-
-        ) return;
-
-
-        // Mostrar u ocultar el panel de depuración.
 
         if (event.code === DEBUG_PANEL_KEY) {
 
@@ -176,7 +147,6 @@ export class DebugController {
 
 
         const key = event.key.toLowerCase();
-
 
         if (!this.entries.has(key)) return;
 
@@ -199,7 +169,6 @@ export class DebugController {
         onChange,
 
         color = '#5cf2ff'
-
     ) {
 
         key = key.toLowerCase();
@@ -223,7 +192,10 @@ export class DebugController {
 
         button.setAttribute('aria-pressed', 'false');
 
-        button.style.setProperty('--debug-color', color);
+        button.style.setProperty(
+            '--debug-color',
+            color
+        );
 
 
         const shortcut = document.createElement('span');
@@ -253,6 +225,11 @@ export class DebugController {
 
             indicator
         );
+
+
+        button.title =
+
+            `${name.textContent} (${key.toUpperCase()})`;
 
 
         const entry = {
@@ -289,7 +266,10 @@ export class DebugController {
 
         if (!entry) return false;
 
-        return this.setEnabled(key, !entry.enabled);
+        return this.setEnabled(
+            key,
+            !entry.enabled
+        );
     }
 
 

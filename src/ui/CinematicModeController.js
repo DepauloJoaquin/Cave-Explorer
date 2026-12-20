@@ -1,17 +1,14 @@
 import {
-
     AppState,
-
-    getAppState,
-
     onAppStateChange
-
 } from '../core/appState.js';
 
 import {
+    canHandleKeyboard
+} from '../core/input/KeyboardPolicy.js';
 
+import {
     toolText
-
 } from '../i18n/toolLocalization.js';
 
 
@@ -41,46 +38,18 @@ export class CinematicModeController {
 
         this.initialized = true;
 
-        this.abortController =
-            new AbortController();
+        this.abortController = new AbortController();
 
         window.addEventListener(
 
             'keydown',
 
-            event => {
-
-                if (
-
-                    event.code !== 'F8' ||
-
-                    event.repeat ||
-
-                    event.ctrlKey ||
-
-                    event.altKey ||
-
-                    event.metaKey
-
-                ) return;
-
-                if (
-
-                    getAppState() !== AppState.PLAYING
-
-                ) return;
-
-                event.preventDefault();
-
-                this.toggle();
-            },
+            event => this.handleKeyboard(event),
 
             {
-
                 signal: this.abortController.signal
             }
         );
-
 
         this.unsubscribeState = onAppStateChange(
 
@@ -90,22 +59,36 @@ export class CinematicModeController {
 
 
     // ==================================================
+    // KEYBOARD
+    // ==================================================
+
+    handleKeyboard(event) {
+
+        if (event.code !== 'F8') return;
+
+        if (!canHandleKeyboard(event)) return;
+
+        event.preventDefault();
+
+        this.toggle();
+    }
+
+
+    // ==================================================
     // APPLICATION STATE
     // ==================================================
 
     handleAppState(state) {
 
-        if (state === AppState.MAIN_MENU) {
+        if (
 
-            this.setEnabled(false);
-        }
+            state === AppState.MAIN_MENU ||
 
-        if (state === AppState.LOADING) {
+            state === AppState.LOADING ||
 
-            this.setEnabled(false);
-        }
+            state === AppState.ERROR
 
-        if (state === AppState.ERROR) {
+        ) {
 
             this.setEnabled(false);
         }
@@ -123,6 +106,8 @@ export class CinematicModeController {
 
 
     setEnabled(enabled) {
+
+        enabled = Boolean(enabled);
 
         if (this.enabled === enabled) return;
 
@@ -144,7 +129,6 @@ export class CinematicModeController {
                     ? 'cinematicOn'
 
                     : 'cinematicOff'
-
             )}`
         );
     }
