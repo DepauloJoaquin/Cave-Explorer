@@ -125,6 +125,7 @@ export class PauseMenu {
                         class="pause-close"
                         data-act="back"
                         data-sound="none"
+                        data-hover="on"
                     >
                         ESC
                     </button>
@@ -139,6 +140,7 @@ export class PauseMenu {
                         class="pause-nav-button primary"
                         data-act="resume"
                         data-sound="none"
+                        data-hover="on"
                     >
                         <span></span>
                         <span aria-hidden="true">›</span>
@@ -149,6 +151,7 @@ export class PauseMenu {
                         class="pause-nav-button"
                         data-act="restart"
                         data-sound="none"
+                        data-hover="on"
                     >
                         <span></span>
                         <span aria-hidden="true">›</span>
@@ -159,6 +162,7 @@ export class PauseMenu {
                         class="pause-nav-button"
                         data-act="settings"
                         data-sound="none"
+                        data-hover="on"
                     >
                         <span></span>
                         <span aria-hidden="true">›</span>
@@ -169,6 +173,7 @@ export class PauseMenu {
                         class="pause-nav-button"
                         data-act="controls"
                         data-sound="none"
+                        data-hover="on"
                     >
                         <span></span>
                         <span aria-hidden="true">›</span>
@@ -179,6 +184,7 @@ export class PauseMenu {
                         class="pause-nav-button danger"
                         data-act="main-menu"
                         data-sound="none"
+                        data-hover="on"
                     >
                         <span></span>
                         <span aria-hidden="true">›</span>
@@ -210,6 +216,7 @@ export class PauseMenu {
                         class="pause-nav-button"
                         data-act="back"
                         data-sound="none"
+                        data-hover="on"
                         hidden
                     >
                         <span class="pause-back-label"></span>
@@ -245,6 +252,7 @@ export class PauseMenu {
                             class="pause-btn ghost"
                             data-act="cancel-exit"
                             data-sound="none"
+                        data-hover="on"
                         ></button>
 
                         <button
@@ -252,6 +260,7 @@ export class PauseMenu {
                             class="pause-btn danger"
                             data-act="confirm-exit"
                             data-sound="none"
+                        data-hover="on"
                         ></button>
 
                     </div>

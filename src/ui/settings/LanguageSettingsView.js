@@ -64,6 +64,8 @@ export class LanguageSettingsView {
             const button = document.createElement('button');
 
             button.type = 'button';
+            button.dataset.hover = 'on';
+            button.dataset.sound = 'ui_select';
 
             button.className = 'language-settings-option';
 

@@ -1,3 +1,4 @@
+import enemiesTranslations from './enemies/es.js';
 import settingsTranslations from './settings/es.js';
 import toolsTranslations from './tools/es.js';
 
@@ -71,5 +72,7 @@ export default {
 
     settings: settingsTranslations,
 
-    tools: toolsTranslations
+    tools: toolsTranslations,
+
+    enemies: enemiesTranslations
 };
