@@ -576,8 +576,8 @@ export default {
         },
 
         fullscreen: {
-            keys: 'F',
-            description: 'Pantalla completa'
+            keys: 'F / F11',
+            description: 'Pantalla completa. Con F11 podés pausar sin salir del modo pantalla completa.'
         },
 
         benchmark: {

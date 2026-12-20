@@ -575,10 +575,10 @@ export default {
             description: 'Mute audio'
         },
 
-        fullscreen: {
-            keys: 'F',
-            description: 'Toggle fullscreen'
-        },
+       fullscreen: {
+        keys: 'F / F11',
+        description: 'Fullscreen. Enter browser fullscreen with F11 to pause without leaving fullscreen mode.'
+    },
 
         benchmark: {
             keys: 'F10',

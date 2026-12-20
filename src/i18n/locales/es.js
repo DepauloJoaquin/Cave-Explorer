@@ -48,8 +48,9 @@ export default {
         ability: '1–0 / Q E: habilidad',
         switchWeapon: 'X: cambiar arma',
         sound: 'N: sonido',
-        fullscreen: 'F: pantalla completa',
-        pause: 'Esc: menú'
+        fullscreen: 'F / F11: pantalla completa',
+        pause: 'Esc: menú',
+        
     },
 
     weapons: {
