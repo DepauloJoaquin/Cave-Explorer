@@ -145,6 +145,13 @@ import './styles/explorationHud.css';
 
 import './styles/inventory.css';
 
+import {
+    FullscreenController
+} from './core/display/FullscreenController.js';
+
+import {
+    canHandleKeyboard
+} from './core/input/KeyboardPolicy.js';
 
 // =====================================================================
 // CONFIGURACIÓN DEL MUNDO
@@ -1356,7 +1363,15 @@ function resumeSimulation() {
 // MENÚ DE PAUSA
 // =====================================================================
 
+let fullscreenController = null;
+
 const pauseMenu = new PauseMenu({
+
+    shouldIgnoreEscape: () => {
+
+        return fullscreenController
+            ?.shouldIgnoreEscape() ?? false;
+    },
 
     onOpen() {
 
@@ -1373,6 +1388,7 @@ const pauseMenu = new PauseMenu({
         pendingReset = true;
     }
 });
+
 
 
 // =====================================================================
@@ -3670,6 +3686,60 @@ canvas.addEventListener(
 // FULLSCREEN
 // =====================================================================
 
+fullscreenController = new FullscreenController({
+
+    onExit: () => {
+
+        console.log(
+            '[Fullscreen] Estado actual:',
+            getAppState()
+        );
+
+        if (getAppState() !== AppState.PLAYING) {
+
+            return;
+        }
+
+        pauseMenu.show();
+
+        console.log(
+            '[Fullscreen] Estado posterior:',
+            getAppState()
+        );
+    }
+});
+
+fullscreenController.init();
+
+
+// ==================================================
+// FULLSCREEN KEYBOARD SHORTCUT
+// ==================================================
+
+window.addEventListener('keydown', event => {
+
+    if (event.code !== 'KeyF') return;
+
+    if (!canHandleKeyboard(event, {
+
+        states: [
+            AppState.PLAYING,
+            AppState.PAUSED,
+            AppState.INVENTORY
+        ]
+
+    })) return;
+
+    event.preventDefault();
+
+    void fullscreenController.toggle();
+});
+
+
+// ==================================================
+// FULLSCREEN TRANSITION SOUND
+// ==================================================
+
 document.addEventListener(
 
     'fullscreenchange',
@@ -3679,9 +3749,7 @@ document.addEventListener(
         sound.play('ui_panel', {
 
             pitch: document.fullscreenElement
-
                 ? 1.1
-
                 : 0.9
         });
     }

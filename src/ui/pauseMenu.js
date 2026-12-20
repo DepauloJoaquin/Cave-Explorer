@@ -43,13 +43,15 @@ export class PauseMenu {
 
     constructor({
 
-        onOpen,
+    onOpen,
 
-        onClose,
+    onClose,
 
-        onRestart,
+    onRestart,
 
-        onMainMenu = null
+    onMainMenu = null,
+
+    shouldIgnoreEscape = () => false
 
     }) {
 
@@ -60,6 +62,8 @@ export class PauseMenu {
         this.onRestart = onRestart;
 
         this.onMainMenu = onMainMenu;
+
+        this.shouldIgnoreEscape = shouldIgnoreEscape;
 
         this.open = false;
 
@@ -595,15 +599,21 @@ export class PauseMenu {
                 return;
             }
 
-            if (
+                    if (
 
-                event.key !== 'Escape' ||
+            event.key !== 'Escape' ||
 
-                event.repeat ||
+            event.repeat ||
 
-                event.defaultPrevented
+            event.defaultPrevented
 
-            ) return;
+        ) return;
+
+
+        if (this.shouldIgnoreEscape()) {
+
+            return;
+        }
 
             const state = getAppState();
 
