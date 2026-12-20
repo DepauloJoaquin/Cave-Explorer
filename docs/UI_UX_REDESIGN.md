@@ -1,428 +1,183 @@
-# Rediseño UI/UX de Cave Explorer
+## 22. Inventory System
 
-## 1. Información general
+The original tool panel was replaced with a category-based inventory system.
 
-**Proyecto:** Cave Explorer
+### Features
 
-**Rama de desarrollo:** feature/ui-ux-redesign
+- Opening and closing the inventory by pressing Tab.
+- Alternative closing method using Escape.
+- Categorization of tools and materials.
+- Detailed information about each ability.
+- Custom pixel art icons.
+- Ability assignment using Shift + number.
+- Brush size configuration.
+- Equipped ability indicators.
+- Synchronization with the hotbar.
+- Simulation suspension while the inventory is open.
+- Persistence of equipped abilities.
 
-**Área:** Arquitectura de aplicación, interfaz de usuario y experiencia de usuario.
+### Architecture
 
-## 2. Objetivo
+The system uses InventoryController and InventoryView to separate interaction logic from visual representation.
 
-Transformar la presentación original del videojuego en una experiencia más profesional, accesible y consistente.
+## 23. Centralized Tool Management
 
-El trabajo comprende tanto el rediseño visual como la reorganización de sistemas relacionados con la inicialización, navegación, configuración, internacionalización y presentación multimedia.
+ToolController was introduced as the single source of truth for tool state.
 
-## 3. Situación inicial
+Its responsibilities include:
 
-La versión original iniciaba directamente el motor y el gameplay.
+- Tool selection.
+- Ability navigation.
+- Brush size management.
+- Catalog access.
+- Change notifications through the Observer pattern.
 
-La interfaz permitía interactuar con la simulación, modificar parámetros y utilizar herramientas de depuración, pero no existía una separación completa entre la presentación inicial y el contexto de partida.
+This implementation allows the inventory, hotbar, and gameplay systems to remain synchronized without duplicating selection state.
 
-Se identificaron oportunidades de mejora:
+## 24. Input Management and Navigation
 
-- Incorporación de un menú principal.
-- Separación de la inicialización del motor.
-- Reutilización de configuraciones.
-- Internacionalización.
-- Independencia del audio del menú.
-- Consistencia visual.
-- Persistencia de preferencias.
-- Navegación entre contextos.
-- Accesibilidad.
-- Modularización de componentes.
+KeyboardPolicy was introduced to centralize the conditions under which keyboard events are processed.
 
-## 4. Soluciones implementadas
+The system considers:
 
-| Área | Implementación |
-|---|---|
-| Navegación | Menú principal independiente |
-| Arquitectura | Máquina de estados |
-| Inicialización | Lazy Loading |
-| Configuración | Sistema declarativo compartido |
-| Internacionalización | Español e inglés |
-| Audio | Sistema independiente para el menú |
-| Multimedia | Fondo animado y estático |
-| Accesibilidad | Movimiento reducido y navegación por teclado |
-| Gameplay UI | Rediseño del HUD |
-| Interacción | Rediseño de hotbar y herramientas |
-| Pausa | Configuración y confirmación de salida |
-| Presentación | Modo cinematográfico básico |
+- Current application state.
+- Key repetition.
+- Modifier keys.
+- Editable input elements.
+- Cinematic mode.
 
-## 5. Identidad visual
+The state machine supports the following contexts:
 
-La interfaz adopta una estética industrial y minimalista, orientada a la exploración de ambientes subterráneos.
+- BOOT
+- MAIN_MENU
+- LOADING
+- TUTORIAL
+- PLAYING
+- PAUSED
+- INVENTORY
+- ERROR
 
-### Paleta cromática
+The objective is to prevent conflicts between player controls and the different user interfaces.
 
-| Uso | Color |
-|---|---|
-| Fondo principal | #080d15 |
-| Superficies | #14222c |
-| Acento | #9ad8d1 |
-| Texto principal | #edf1ed |
-| Texto secundario | #91a5af |
-| Bordes | #304751 |
-| Advertencia | #e5bd68 |
-| Daño y peligro | #ed7777 |
+## 25. Loading Screen
 
-### Criterios visuales
+A dedicated loading screen was introduced to display the game's initialization stages.
 
-- Jerarquía clara de información.
-- Reducción de ruido visual.
-- Consistencia entre pantallas.
-- Contraste de textos y controles.
-- Estados de interacción reconocibles.
-- Diseño adaptable.
-- Transiciones moderadas.
-- Conservación de colores representativos de materiales.
+### Features
 
-## 6. Menú principal
+- Progress indicators associated with actual initialization milestones.
+- Localized messages.
+- Gameplay tips.
+- Performance measurement using performance.now().
+- Per-stage timing logs.
+- Menu video suspension during initialization.
 
-Se incorporó una pantalla inicial con navegación independiente.
+Progress percentages represent initialization milestones rather than an accurate estimate of the remaining time.
 
-Opciones:
+### Initial Performance Measurement
 
-- Jugar.
-- Configuración.
-- Controles.
-- Créditos.
-- Selección de idioma.
+| Stage | Time |
+|---|---:|
+| Preparation | 468 ms |
+| Engine and dependencies | 1410 ms |
+| Graphics initialization | 64 ms |
+| Sprites and effects | 318 ms |
+| World preparation | 2 ms |
+| Graphics pipeline | 2 ms |
+| Gameplay systems | 186 ms |
+| **Total measured time** | **2450 ms** |
 
-La presentación incluye música ambiental y un fondo multimedia basado en gameplay.
+Importing the engine and its dependencies accounts for approximately 57.6% of the recorded initialization time.
 
-### Arquitectura
+These measurements were obtained in the development environment and should be compared against the production build.
 
-```text
-src/ui/menu/
-├── MainMenuView.js
-├── MainMenuController.js
-└── menuScreen.js
-```
+## 26. Welcome Tutorial
 
-La vista administra elementos visuales y eventos de interacción.
+An introductory guide was implemented to present the game's main mechanics.
 
-El controlador coordina navegación, preferencias y estados de aplicación.
+It includes:
 
-## 7. Separación del menú y el motor
+- Movement and propulsion.
+- Combat.
+- Material experimentation.
+- Inventory.
+- Ability selection and assignment.
+- Brush configuration.
 
-La implementación original del motor fue trasladada a gameRuntime.js.
+The guide uses the TUTORIAL state and the existing settings system.
 
-El nuevo main.js se utiliza como punto de composición de los sistemas iniciales.
+Players can disable its automatic appearance through the "Don't show again" option.
 
-```mermaid
-flowchart LR
-    A[Inicio] --> B[Menú principal]
-    B --> C[Configuración]
-    C --> B
-    B --> D[Jugar]
-    D --> E[Carga del motor]
-    E --> F[Gameplay]
-    F --> G[Pausa]
-    G --> F
-    G --> H[Confirmar salida]
-    H --> I[Recarga controlada]
-    I --> B
-```
+This preference is preserved across sessions using localStorage.
 
-Beneficios esperados:
+## 27. Game Identity
 
-- Evitar ejecutar la simulación antes de comenzar una partida.
-- Reducir dependencias entre menú y motor.
-- Separar responsabilidades de inicialización.
-- Facilitar futuras extensiones.
+Cave Explorer is presented as a 2D physics sandbox focused on procedural exploration and experimentation.
 
-## 8. Configuración compartida
+The game does not enforce a mandatory victory condition. Its core experience consists of exploring caves, discovering physical and thermal interactions between materials, and surviving encounters with creatures.
 
-Se refactorizó el sistema de configuración original para permitir su reutilización en diferentes contextos.
+This design decision prioritizes freedom of experimentation and showcases the technical systems developed throughout the project.
 
-Anteriormente, la construcción de controles estaba asociada al menú de pausa.
+## 28. Enemy Status Effect Internationalization
 
-La nueva implementación utiliza esquemas declarativos, una fábrica de controles, una vista y un controlador.
+Hardcoded Spanish text associated with enemy effects and status conditions was removed.
 
-### Comparación
+Translations were centralized into independent Spanish and English dictionaries.
 
-| Antes | Después |
-|---|---|
-| Configuración asociada a la pausa | Configuración reutilizable |
-| Construcción manual de controles | Generación mediante esquemas |
-| Textos integrados en componentes | Referencias de traducción |
-| Responsabilidades concentradas | Separación entre módulos |
-| Mayor dificultad de extensión | Incorporación declarativa de controles |
+Text resolution occurs when floating messages are generated, avoiding unnecessary translation operations on every frame.
 
-## 9. Internacionalización
+The implementation preserves the original simulation rules, artificial intelligence, damage mechanics, status effect durations, and audiovisual effects.
 
-Se implementó soporte para español e inglés.
+## 29. Audio Playback Improvements
 
-El jugador puede cambiar el idioma sin recargar la página.
+Automatic playback attempts, music preloading, and page-wide detection of valid user interactions were introduced.
 
-El idioma seleccionado se conserva mediante preferencias persistentes.
+Gameplay audio attempts to initialize once the engine has finished loading.
 
-Los sistemas de menú, pausa, configuración y HUD reaccionan automáticamente al cambio de idioma.
+The following features are preserved:
 
-También se incorporó una infraestructura de traducción compartida para herramientas y habilidades.
+- Volume fades.
+- Audio preferences.
+- Dynamic music.
+- Voice management.
+- Separate audio buses.
 
-La traducción de la totalidad del catálogo de elementos continúa pendiente.
+Automatic playback remains subject to browser security policies.
 
-## 10. Audio del menú
+## 30. Multimedia Capture Tools
 
-Se incorporaron reproductores independientes para música y efectos sonoros.
+Utility scripts were developed to generate promotional material using native browser APIs.
 
-### Preferencias nuevas
+Technologies used:
 
-```javascript
-menuMusicEnabled: true,
-menuMusicVolume: 0.5,
-menuSfxEnabled: true,
-menuSfxVolume: 0.5
-```
+- Canvas captureStream().
+- MediaRecorder.
+- requestVideoFrameCallback().
+- Canvas 2D.
 
-Funcionalidades:
+These tools enable the export of WebM recordings and WebP screenshots without introducing additional game dependencies.
 
-- Música ambiental en bucle.
-- Transiciones de volumen.
-- Sonidos de navegación.
-- Control independiente de volumen.
-- Silencio global.
-- Administración de voces.
-- Respeto de reproducción en segundo plano.
+Direct canvas capture excludes HTML-based HUD components.
 
-Se reutilizan recursos sonoros existentes de la interfaz.
+To address black screenshots associated with the WebGL framebuffer, an alternative approach based on extracting frames from the video stream was implemented.
 
-La música provisional seleccionada es Mesosphere (Original Mix), cuya licencia debe verificarse antes de una distribución pública.
+## 31. Authorship and Contributions
 
-## 11. Fondo multimedia
+**Developer:** S1LenTT
 
-El menú principal admite fondos animados y estáticos.
+Main contributions:
 
-La arquitectura utiliza Strategy para intercambiar implementaciones.
+- Modular software architecture.
+- Spatial Hashing optimization.
+- Chunk-based thermal optimization.
+- Benchmarking and performance analysis.
+- UI/UX redesign.
+- Internationalization.
+- Application state management.
+- Inventory and tool systems.
+- Lazy engine initialization.
+- Declarative configuration.
+- Welcome tutorial.
+- Multimedia presentation.
 
-```javascript
-menuBackgroundMode: 'auto'
-```
-
-Opciones disponibles:
-
-- Automático.
-- Animado.
-- Estático.
-
-El modo automático considera las preferencias de movimiento reducido del sistema.
-
-El fondo animado utiliza un video WebM sin audio y dispone de una imagen WebP como respaldo.
-
-### Optimización
-
-- Reproducción independiente de la simulación.
-- Suspensión al ocultar la pestaña.
-- Liberación del recurso de video al cargar una partida.
-- Alternativa estática.
-- Procesamiento de recursos mediante FFmpeg.
-
-El video actual es provisional y será reemplazado por una grabación definitiva.
-
-## 12. Menú de pausa
-
-El menú de pausa fue actualizado para utilizar el nuevo sistema de configuración.
-
-Funcionalidades:
-
-- Continuar.
-- Reiniciar partida.
-- Modificar preferencias.
-- Regresar al menú principal.
-- Confirmar o cancelar el abandono de la partida.
-
-La confirmación de salida evita perder accidentalmente el progreso.
-
-El regreso al menú conserva las preferencias persistentes y utiliza una recarga controlada para descartar el entorno anterior.
-
-## 13. Rediseño del HUD
-
-Se creó una hoja de estilos específica:
-
-```text
-src/styles/gameHud.css
-```
-
-Componentes actualizados:
-
-- Barra de vida.
-- Estadísticas.
-- Coordenadas.
-- Indicadores de rendimiento.
-- Controles de sonido.
-- Indicador de arma.
-- Pantalla de muerte.
-- Barra de habilidades.
-- Panel de herramientas.
-
-Se preservaron las conexiones originales con el motor para evitar modificaciones innecesarias de la simulación.
-
-## 14. Hotbar
-
-La nueva barra de habilidades conserva diez ranuras configurables.
-
-Características:
-
-- Selección mediante teclas 1 a 0.
-- Asignación mediante Shift + número.
-- Persistencia de habilidades.
-- Indicador de herramienta activa.
-- Colores representativos.
-- Traducción dinámica.
-- Estados visuales de selección.
-- Atributos de accesibilidad.
-- Delegación de eventos.
-- Restricción de atajos durante la pausa.
-- Limpieza de eventos.
-
-## 15. Panel de herramientas
-
-El panel conserva su generación dinámica mediante TOOLS y TOOL_GROUPS.
-
-Mejoras:
-
-- Presentación visual consistente.
-- Jerarquía de grupos.
-- Identificación de herramienta activa.
-- Información localizada.
-- Sensor de temperatura.
-- Controles de depuración.
-- Selección y navegación por teclado.
-- Actualización de texto cuando cambia su contenido.
-- Delegación de eventos.
-- Limpieza de suscripciones.
-
-## 16. Modo cinematográfico
-
-Se incorporó un controlador independiente que permite ocultar la interfaz mediante F8.
-
-Aplicaciones:
-
-- Grabación de gameplay.
-- Capturas de pantalla.
-- Material promocional.
-- Presentación del proyecto.
-
-El modo actual oculta los componentes HTML del gameplay y el cursor del navegador.
-
-La mira interna de PixiJS y las capas de diagnóstico requieren una integración adicional.
-
-## 17. Modularización introducida
-
-```text
-src/
-├── main.js
-├── gameRuntime.js
-├── core/
-│   ├── appState.js
-│   └── settings.js
-├── audio/
-│   └── menu/
-│       ├── MenuMusicPlayer.js
-│       ├── MenuSfxPlayer.js
-│       └── MenuAudioController.js
-├── i18n/
-│   ├── i18n.js
-│   ├── domTranslator.js
-│   ├── toolLocalization.js
-│   └── locales/
-│       ├── es.js
-│       ├── en.js
-│       └── settings/
-│           ├── es.js
-│           └── en.js
-├── styles/
-│   ├── mainMenu.css
-│   ├── settings.css
-│   ├── pauseConfirmation.css
-│   └── gameHud.css
-└── ui/
-    ├── pauseMenu.js
-    ├── hotbar.js
-    ├── toolPanel.js
-    ├── hudTranslator.js
-    ├── CinematicModeController.js
-    ├── menu/
-    │   ├── MainMenuView.js
-    │   ├── MainMenuController.js
-    │   ├── menuScreen.js
-    │   └── background/
-    │       ├── BackgroundStrategy.js
-    │       ├── StaticBackground.js
-    │       ├── VideoBackground.js
-    │       └── MenuBackgroundController.js
-    └── settings/
-        ├── settingsSchema.js
-        ├── SettingsView.js
-        ├── SettingsController.js
-        ├── SettingsControlFactory.js
-        └── LocalizedTextRegistry.js
-```
-
-La estructura representa los módulos incorporados o modificados durante el rediseño y no el árbol completo del proyecto.
-
-## 18. Decisiones arquitectónicas
-
-| Decisión | Justificación |
-|---|---|
-| Observer | Sincronizar estados sin acoplar componentes directamente |
-| Strategy | Intercambiar implementaciones de fondo |
-| Factory | Centralizar creación de controles |
-| Lazy Loading | Posponer inicialización del motor |
-| View/Controller | Separar representación y coordinación |
-| LocalStorage | Conservar preferencias |
-| Event Delegation | Centralizar eventos de interfaz |
-| AbortController | Facilitar limpieza de listeners |
-| CSS modular | Separar estilos por responsabilidad |
-| Esquemas declarativos | Facilitar incorporación de preferencias |
-
-## 19. Comparación general
-
-| Aspecto | Versión inicial | Versión rediseñada |
-|---|---|---|
-| Inicio | Gameplay directo | Menú principal |
-| Motor | Inicialización inmediata | Inicialización bajo demanda |
-| Navegación | Asociada al gameplay | Máquina de estados |
-| Configuración | Menú de pausa | Sistema compartido |
-| Idioma | Principalmente español | Español e inglés |
-| Música del menú | Sin contexto independiente | Reproductor independiente |
-| Fondo | Sin presentación inicial | Video o imagen |
-| HUD | Interfaz original | Identidad visual unificada |
-| Herramientas | Interfaz original | Componentes rediseñados |
-| Salida de partida | Sin navegación integrada | Confirmación y recarga |
-| Capturas | Interfaz visible | Modo cinematográfico básico |
-| Arquitectura UI | Responsabilidades menos separadas | Módulos especializados |
-
-## 20. Validación
-
-Las implementaciones fueron probadas incrementalmente durante el desarrollo local.
-
-El funcionamiento general del menú, configuración, fondo multimedia, regreso al menú y última actualización del HUD fue confirmado.
-
-Estas comprobaciones no sustituyen una suite completa de pruebas automatizadas.
-
-Queda pendiente una evaluación integral de rendimiento, memoria y estabilidad.
-
-## 21. Próximas etapas
-
-- Completar traducciones de herramientas y materiales.
-- Centralizar traducciones temporales.
-- Completar ocultación de elementos gráficos en modo cinematográfico.
-- Grabar gameplay definitivo.
-- Sustituir recursos multimedia provisionales.
-- Revisar licencias.
-- Eliminar archivos duplicados.
-- Realizar pruebas prolongadas.
-- Incorporar capturas y GIFs a la documentación.
-- Integrar la rama con main después de su validación.
-
-## 22. Conclusión
-
-El rediseño incorpora una nueva capa de arquitectura de aplicación sobre los sistemas de simulación existentes.
-
-El resultado busca mejorar simultáneamente la experiencia del jugador y la organización técnica del proyecto.
-
-La implementación demuestra la aplicación de patrones de diseño, separación de responsabilidades, internacionalización, configuración declarativa y administración de recursos multimedia dentro de un videojuego basado en tecnologías web.
+The redesign was developed on top of the existing simulation systems, aiming to preserve previous functionality and optimizations.

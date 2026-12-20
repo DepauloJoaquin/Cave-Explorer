@@ -1,43 +1,53 @@
-# Arquitectura de Cave Explorer
+# Cave Explorer — Software Architecture
 
-## 1. Introducción
+## 1. Introduction
 
-Cave Explorer es un videojuego 2D de exploración de cuevas procedurales que combina generación dinámica de terreno, simulación física de partículas, interacciones entre materiales, simulación térmica, combate e iluminación dinámica.
+Cave Explorer is a 2D physics sandbox that combines procedural cave exploration, particle simulation, material interactions, thermal simulation, combat, and dynamic lighting.
 
-El proyecto utiliza una arquitectura modular orientada a separar la simulación, la representación gráfica, la configuración, el audio y la interfaz de usuario.
+Rather than imposing a mandatory victory condition, the game encourages exploration, experimentation, and survival.
 
-Esta separación busca facilitar el mantenimiento, la incorporación de funcionalidades y la optimización independiente de los diferentes subsistemas.
+The project uses a modular architecture designed to separate simulation, rendering, application state, configuration, audio, and user interfaces.
 
-## 2. Tecnologías utilizadas
+This separation supports maintainability, extensibility, and independent subsystem optimization while preserving the existing game engine.
 
-| Tecnología | Responsabilidad |
+## 2. Technology Stack
+
+| Technology | Responsibility |
 |---|---|
-| JavaScript | Lógica, arquitectura y sistemas del videojuego |
-| PixiJS | Representación gráfica 2D |
-| LiquidFun | Simulación física de partículas |
-| WebAssembly | Ejecución de la simulación física |
-| WebGL | Procesamiento gráfico mediante GPU |
-| HTML5 | Estructura de la interfaz |
-| CSS3 | Presentación visual y diseño adaptable |
-| Web Audio API | Audio del videojuego |
-| Vite | Entorno de desarrollo y compilación |
-| LocalStorage | Persistencia de preferencias |
-| Git | Control de versiones |
-| FFmpeg | Procesamiento de recursos multimedia |
+| JavaScript | Game logic, software architecture, and gameplay systems |
+| PixiJS | 2D rendering |
+| LiquidFun | Particle physics simulation |
+| WebAssembly | Physics engine execution |
+| WebGL | GPU-accelerated graphics |
+| HTML5 | User interface structure |
+| CSS3 | Visual presentation and responsive layouts |
+| Web Audio API | Gameplay audio and sound mixing |
+| HTML Media API | Menu music, sound effects, and video |
+| Vite | Development environment and production builds |
+| localStorage | Persistent user preferences |
+| Git | Version control |
+| FFmpeg | Multimedia asset processing |
+| MediaRecorder API | Gameplay recording |
+| Canvas API | Screenshot generation and multimedia capture |
 
-## 3. Arquitectura general
+## 3. High-Level Architecture
 
 ```mermaid
 flowchart TD
-    A[Application Entry Point] --> B[Application State]
+    A["main.js - Composition Root"] --> B[Application State]
     A --> C[Main Menu Controller]
     A --> D[Settings System]
     A --> E[Internationalization]
     A --> F[Menu Audio]
     A --> G[Menu Background]
+    A --> H[Loading View]
+    A --> T[Tutorial View]
 
-    C --> H[Main Menu View]
-    C --> I[Lazy Game Runtime]
+    C --> V[Main Menu View]
+    C -->|Play Callback| I[Lazy Game Runtime]
+
+    H -. Observes .-> LP[Loading Progress]
+    I --> LP
 
     I --> J[Physics]
     I --> K[Terrain]
@@ -47,31 +57,61 @@ flowchart TD
     I --> O[Game Audio]
     I --> P[Gameplay UI]
 
-    D --> Q[Settings View]
-    D --> R[LocalStorage]
+    D --> Q[Settings View and Controller]
+    D --> R[localStorage]
 
     P --> S[HUD]
-    P --> T[Hotbar]
-    P --> U[Tool Panel]
-    P --> V[Pause Menu]
+    P --> U[Hotbar]
+    P --> W[Inventory]
+    P --> X[Pause Menu]
 
-    V --> D
+    U --> TC[Tool Controller]
+    W --> TC
+    TC --> N
+
+    X --> Q
 ```
 
-La aplicación distingue dos contextos principales:
+The application distinguishes two primary execution contexts:
 
-- Menú principal: navegación, configuración, internacionalización y presentación multimedia.
-- Gameplay: inicialización del motor, simulación, renderizado e interacción del jugador.
+### Main Menu Context
 
-El motor se inicializa únicamente cuando el usuario decide comenzar una partida.
+- Application navigation.
+- User preferences.
+- Internationalization.
+- Multimedia presentation.
+- Menu music and sound effects.
+- Game startup orchestration.
 
-## 4. Organización de módulos
+### Gameplay Context
+
+- Physics simulation.
+- Procedural terrain generation.
+- Material interactions.
+- Thermal simulation.
+- Rendering.
+- Player interaction.
+- Enemy behavior.
+- Gameplay audio.
+- Performance diagnostics.
+
+Loading and onboarding provide transitional contexts between the main menu and gameplay.
+
+The complete gameplay runtime is initialized only when the player starts a session.
+
+The architecture diagram represents logical responsibilities and relationships rather than an exhaustive JavaScript import graph.
+
+## 4. Module Organization
 
 ```text
 src/
 ├── main.js
 ├── gameRuntime.js
 ├── core/
+│   ├── appState.js
+│   ├── settings.js
+│   └── loading/
+│       └── LoadingProgress.js
 ├── terrain/
 ├── physics/
 ├── fluids/
@@ -84,91 +124,163 @@ src/
 ├── audio/
 ├── i18n/
 ├── ui/
+│   ├── menu/
+│   ├── settings/
+│   ├── loading/
+│   ├── tutorial/
+│   └── ...
 ├── styles/
 ├── debug/
 └── assets/
 ```
 
-### Responsabilidades
+This structure represents the main architectural modules rather than the complete repository tree.
 
-| Módulo | Responsabilidad |
+### Module Responsibilities
+
+| Module | Responsibility |
 |---|---|
-| core | Configuración, estados y cámara |
-| terrain | Generación y administración del terreno procedural |
-| physics | Inicialización del mundo físico |
-| fluids | Simulación y representación de partículas |
-| simulation | Temperatura, cambios de fase y reacciones |
-| elements | Definiciones y propiedades de materiales |
-| player | Comportamiento y estado del jugador |
-| game | Armas, enemigos, efectos y entidades |
-| render | Pipeline gráfico e iluminación |
-| tools | Definición de herramientas y habilidades |
-| audio | Música, ambiente y efectos sonoros |
-| i18n | Internacionalización |
-| ui | Componentes y controladores de interfaz |
-| styles | Presentación visual |
-| debug | Benchmark y herramientas de diagnóstico |
-| assets | Recursos gráficos y multimedia |
+| core | Application state, preferences, camera, and loading instrumentation |
+| terrain | Procedural terrain generation and chunk management |
+| physics | Physics world initialization |
+| fluids | Particle simulation and representation |
+| simulation | Thermal simulation, phase transitions, and material reactions |
+| elements | Material definitions and physical properties |
+| player | Player behavior and state |
+| game | Weapons, enemies, effects, and entities |
+| render | Rendering pipeline, lighting, and graphical effects |
+| tools | Tool definitions and state management |
+| audio | Music, ambience, and sound effects |
+| i18n | Internationalization services and dictionaries |
+| ui | Interface components, views, and controllers |
+| styles | Modular visual presentation |
+| debug | Benchmarking and diagnostic tools |
+| assets | Graphical, audio, and multimedia resources |
 
-## 5. Inicialización de la aplicación
+## 5. Application Initialization
 
-La aplicación utiliza dos puntos de entrada diferenciados.
+### 5.1 Composition Root
 
-### main.js
+**File:** `src/main.js`
 
-Responsable de inicializar:
+The application entry point acts as a composition root responsible for initializing and connecting the main application services.
 
-- Preferencias persistentes.
-- Sistema de internacionalización.
-- Traducción del DOM.
-- Menú principal.
-- Configuración compartida.
-- Audio del menú.
-- Fondo multimedia.
-- Modo cinematográfico.
+Responsibilities:
 
-### gameRuntime.js
+- Initialize persistent preferences.
+- Initialize internationalization.
+- Initialize DOM translation.
+- Configure the main menu.
+- Initialize shared settings.
+- Configure menu audio.
+- Initialize multimedia backgrounds.
+- Configure cinematic mode.
+- Initialize the loading interface.
+- Initialize the tutorial interface.
+- Coordinate the transition to gameplay.
 
-Responsable de inicializar:
+The composition root does not directly execute the physics simulation or gameplay update loop.
 
-- PixiJS.
-- LiquidFun.
-- Terreno procedural.
-- Simulación de elementos.
-- Jugador.
-- Cámara.
-- Entidades.
-- Pipeline de renderizado.
-- Interfaz del gameplay.
-- Bucle de actualización.
-- Benchmark.
+### 5.2 Gameplay Runtime
 
-### Lazy Loading
+**File:** `src/gameRuntime.js`
 
-La inicialización del gameplay se realiza mediante una importación dinámica.
+The gameplay runtime initializes:
+
+- PixiJS application.
+- LiquidFun physics world.
+- Procedural terrain.
+- Particle simulation.
+- Thermal simulation.
+- Player systems.
+- Camera systems.
+- Entities and enemies.
+- Rendering pipeline.
+- Gameplay audio.
+- Gameplay interface.
+- Update loop.
+- Benchmarking systems.
+
+### 5.3 Lazy Loading
+
+The gameplay runtime is initialized through a dynamic JavaScript import.
 
 ```javascript
 await import('./gameRuntime.js');
 ```
 
-Esta estrategia evita inicializar la simulación completa durante la navegación por el menú principal.
+This strategy prevents the complete simulation from running while the player navigates the main menu.
 
-## 6. Máquina de estados
+Benefits:
 
-Archivo:
+- Deferred engine initialization.
+- Reduced unnecessary processing in the main menu.
+- Separation between application navigation and gameplay execution.
+- Independent presentation and simulation contexts.
 
-```text
-src/core/appState.js
+Lazy loading defers initialization costs but does not necessarily reduce the total amount of resources downloaded.
+
+### 5.4 Startup Sequence
+
+```mermaid
+sequenceDiagram
+    actor Player
+    participant Menu as MainMenuController
+    participant App as Application
+    participant Loading as LoadingView
+    participant Runtime as GameRuntime
+    participant Guide as TutorialView
+
+    Player->>Menu: Select Play
+    Menu->>App: Enter LOADING
+    App->>Loading: Show loading screen
+    App->>App: Pause menu video
+    App->>App: Fade out menu audio
+    App->>Runtime: Dynamic import
+
+    Runtime-->>Loading: Report initialization milestones
+    Runtime-->>App: Initialization completed
+
+    App->>Runtime: Attempt audio activation
+    App->>Loading: Hide loading screen
+
+    opt Tutorial enabled
+        App->>Guide: Enter TUTORIAL
+        Guide->>Player: Display onboarding guide
+        Player->>Guide: Continue
+        Guide-->>App: Save tutorial preference
+    end
+
+    App-->>Menu: Startup completed
+    Menu->>App: Enter PLAYING
 ```
 
-Estados:
+Initialization errors are handled through the application state system.
 
-- BOOT
-- MAIN_MENU
-- LOADING
-- PLAYING
-- PAUSED
-- ERROR
+The application attempts to restore the menu presentation when startup fails.
+
+Complete rollback of partially initialized engine resources remains a future improvement.
+
+## 6. Application State Machine
+
+**File:** `src/core/appState.js`
+
+The application uses a finite state machine to coordinate navigation, gameplay execution, and interface interaction.
+
+### Available States
+
+| State | Responsibility |
+|---|---|
+| BOOT | Initial application setup |
+| MAIN_MENU | Main menu navigation |
+| LOADING | Gameplay runtime initialization |
+| TUTORIAL | Initial onboarding guide |
+| PLAYING | Active gameplay |
+| PAUSED | Pause menu and configuration |
+| INVENTORY | Inventory interaction |
+| ERROR | Application failure handling |
+
+### State Transitions
 
 ```mermaid
 stateDiagram-v2
@@ -179,23 +291,33 @@ stateDiagram-v2
 
     MAIN_MENU --> LOADING
 
+    LOADING --> TUTORIAL
     LOADING --> PLAYING
     LOADING --> MAIN_MENU
     LOADING --> ERROR
 
-    PLAYING --> PAUSED
-    PLAYING --> MAIN_MENU
-    PLAYING --> ERROR
+    TUTORIAL --> PLAYING
+    TUTORIAL --> ERROR
 
+    PLAYING --> PAUSED
     PAUSED --> PLAYING
+
+    PLAYING --> INVENTORY
+    INVENTORY --> PLAYING
+
+    PLAYING --> MAIN_MENU
     PAUSED --> MAIN_MENU
+    INVENTORY --> MAIN_MENU
+
+    PLAYING --> ERROR
+    INVENTORY --> ERROR
 
     ERROR --> MAIN_MENU
 ```
 
-La máquina valida las transiciones permitidas y notifica los cambios mediante el patrón Observer.
+The state machine validates permitted transitions and notifies subscribers through the Observer pattern.
 
-API pública:
+### Public API
 
 ```javascript
 getAppState()
@@ -205,13 +327,24 @@ setAppState(state)
 onAppStateChange(listener)
 ```
 
-Los componentes pueden reaccionar a cambios del estado sin mantener dependencias directas entre ellos.
+### Responsibilities
 
-Actualmente, el regreso efectivo desde una partida al menú principal utiliza una recarga controlada de la aplicación.
+- Validate application transitions.
+- Notify interested components.
+- Coordinate interface visibility.
+- Restrict gameplay input.
+- Coordinate simulation suspension and resumption.
+- Prevent conflicting navigation contexts.
 
-## 7. Sistema de configuración
+Components can react to application state changes without maintaining direct references to each other.
 
-### Estructura
+Returning to the main menu from an active gameplay session currently uses a controlled page reload.
+
+State transitions alone do not provide complete engine teardown.
+
+## 7. Shared Settings System
+
+### Module Structure
 
 ```text
 src/core/
@@ -222,61 +355,77 @@ src/ui/settings/
 ├── SettingsView.js
 ├── SettingsController.js
 ├── SettingsControlFactory.js
-└── LocalizedTextRegistry.js
+├── LocalizedTextRegistry.js
+└── LanguageSettingsView.js
 ```
 
-### Settings
+### Component Responsibilities
 
-Administra los valores predeterminados, preferencias actuales, presets gráficos, persistencia y notificaciones de cambios.
+| Component | Responsibility |
+|---|---|
+| Settings | Defaults, preferences, graphics presets, persistence, and notifications |
+| SettingsSchema | Declarative configuration definitions |
+| SettingsView | Construction and updates of the settings interface |
+| SettingsController | Coordination of user interactions and preferences |
+| SettingsControlFactory | Creation of reusable interface controls |
+| LocalizedTextRegistry | Registration of dynamically translated text |
+| LanguageSettingsView | Language selection interface |
 
-### SettingsSchema
-
-Define declarativamente las categorías, grupos, controles, opciones y referencias de traducción.
-
-### SettingsView
-
-Construye y actualiza la representación visual de las configuraciones.
-
-### SettingsController
-
-Coordina las acciones de configuración y sincroniza la vista con el estado de las preferencias.
-
-### SettingsControlFactory
-
-Centraliza la creación de selectores, interruptores y sliders.
-
-### LocalizedTextRegistry
-
-Registra elementos visuales que deben actualizarse cuando cambia el idioma.
-
-### Flujo de actualización
+### Configuration Flow
 
 ```mermaid
 flowchart LR
-    A[Interacción del usuario] --> B[Control]
+    A[User Interaction] --> B[Settings Control]
     B --> C[updateSettings]
-    C --> D[Settings]
-    D --> E[LocalStorage]
+    C --> D[Settings State]
+
+    D --> E[localStorage]
     D --> F[Observers]
+
     F --> G[Settings View]
     F --> H[Game Runtime]
     F --> I[Menu Audio]
     F --> J[Background Controller]
 ```
 
-### Categorías disponibles
+### Available Configuration Categories
 
 - General.
-- Gráficos.
-- Cámara.
-- Partículas.
-- Sonido.
-- Efectos.
-- Controles.
+- Graphics.
+- Camera.
+- Particles.
+- Audio.
+- Effects.
+- Controls.
+- Language.
 
-El menú principal y el menú de pausa utilizan la misma infraestructura de configuración.
+The main menu and pause menu reuse the same settings infrastructure.
 
-## 8. Internacionalización
+### Persistent Preferences
+
+The settings system stores user preferences through localStorage.
+
+Persistent preferences include:
+
+- Graphics settings.
+- Audio volumes.
+- Audio activation options.
+- Background presentation mode.
+- Selected language.
+- Tutorial visibility.
+- Other supported application preferences.
+
+The tutorial visibility preference is represented by:
+
+```javascript
+showTutorial: true
+```
+
+The settings system is not responsible for persistent world progression or save-game management.
+
+## 8. Internationalization
+
+### Module Structure
 
 ```text
 src/i18n/
@@ -286,28 +435,32 @@ src/i18n/
 └── locales/
     ├── es.js
     ├── en.js
-    └── settings/
-        ├── es.js
-        └── en.js
+    ├── settings/
+    ├── enemies/
+    ├── onboarding/
+    └── ...
 ```
 
-El sistema permite cambiar dinámicamente entre español e inglés.
+The internationalization system supports dynamic switching between Spanish and English without requiring a page reload.
 
-Características:
+### Features
 
-- Diccionarios independientes.
-- Resolución de claves anidadas.
-- Interpolación de parámetros.
-- Idioma alternativo de respaldo.
-- Persistencia del idioma.
-- Observadores de cambio.
-- Traducción de texto y atributos del DOM.
-- Actualización dinámica de componentes.
-- Traducciones independientes de la lógica de simulación.
+- Independent translation dictionaries.
+- Nested translation keys.
+- Parameter interpolation.
+- Fallback language support.
+- Persistent language selection.
+- Language change observers.
+- DOM text and attribute translation.
+- Dynamic component updates.
+- Separation between internal identifiers and displayed text.
+
+### Architecture
 
 ```mermaid
 flowchart TD
-    A[Language Preference] --> B[I18n]
+    A[Language Preference] --> B[I18n Service]
+
     C[Spanish Dictionary] --> B
     D[English Dictionary] --> B
 
@@ -316,26 +469,92 @@ flowchart TD
     B --> G[Pause Menu]
     B --> H[HUD Translator]
     B --> I[Hotbar]
-    B --> J[Tool Panel]
+    B --> J[Inventory]
+    B --> K[Loading View]
+    B --> L[Tutorial View]
+    B --> M[Enemy Status Messages]
 ```
 
-Los identificadores internos de herramientas y materiales permanecen independientes de su representación textual.
+### Localized Systems
 
-La traducción del catálogo completo de elementos y descripciones continúa en desarrollo.
+The localization infrastructure covers:
 
-## 9. Sistema de audio
+- Main menu.
+- Settings.
+- Pause menu.
+- Gameplay HUD.
+- Tools and abilities.
+- Inventory.
+- Enemy status effects.
+- Enemy interaction messages.
+- Loading screen.
+- Tutorial.
+- Credits.
 
-El audio se divide en dos contextos.
+Internal identifiers remain independent of their translated representation.
 
-### Audio del gameplay
+Enemy status messages are translated when generated rather than repeatedly resolving their translation during every simulation frame.
 
-```text
-src/audio/sound.js
+Complete localization coverage remains subject to final validation.
+
+## 9. Audio Architecture
+
+The audio architecture is divided into two independent execution contexts.
+
+### 9.1 Gameplay Audio
+
+**File:** `src/audio/sound.js`
+
+The gameplay sound system manages:
+
+- Dynamic exploration music.
+- Combat music.
+- Environmental audio.
+- Gameplay sound effects.
+- Spatial audio.
+- Distance-based attenuation.
+- Stereo positioning.
+- Reverberation.
+- Audio mixing.
+- Voice limits.
+- Sound cooldowns.
+- Background audio preferences.
+
+The gameplay audio system uses the Web Audio API.
+
+### Audio Buses
+
+```mermaid
+flowchart TD
+    A[Gameplay Effects] --> E[SFX Bus]
+    B[Environmental Audio] --> F[Ambient Bus]
+    C[Interface Audio] --> G[UI Bus]
+    D[Dynamic Music] --> H[Music Bus]
+
+    E --> I[Master Bus]
+    F --> I
+    G --> I
+    H --> J[Music Filter]
+    J --> I
+
+    I --> K[Compressor]
+    K --> L[Audio Output]
 ```
 
-Responsable de música dinámica, efectos, sonidos ambientales, posicionamiento y mezcla del gameplay.
+Separate audio buses allow independent volume control and context-specific behavior during gameplay and pause states.
 
-### Audio del menú
+### Audio Performance Optimizations
+
+- Maximum simultaneous voice limits.
+- Sound prioritization.
+- Per-sound cooldowns.
+- Incremental audio buffer processing.
+- Asynchronous decoding of large audio resources.
+- Background audio suspension.
+- Audio node disconnection after playback.
+- Reuse of decoded audio buffers.
+
+### 9.2 Main Menu Audio
 
 ```text
 src/audio/menu/
@@ -344,15 +563,40 @@ src/audio/menu/
 └── MenuAudioController.js
 ```
 
-**MenuMusicPlayer:** reproducción, volumen, transiciones y ciclo de vida de la música.
+| Component | Responsibility |
+|---|---|
+| MenuMusicPlayer | Music playback, volume, fades, and lifecycle |
+| MenuSfxPlayer | Interface sound effects and voice management |
+| MenuAudioController | Audio preferences, events, and context transitions |
 
-**MenuSfxPlayer:** reproducción de efectos sonoros de interfaz y administración de voces simultáneas.
+### Menu Audio Features
 
-**MenuAudioController:** coordinación de preferencias, eventos, reproducción y transiciones entre contextos.
+- Independent music and sound effect volumes.
+- Looping menu music.
+- Fade-in and fade-out transitions.
+- Interface interaction sounds.
+- Maximum voice limits.
+- Sound cooldowns.
+- Global mute support.
+- Background playback preferences.
 
-Esta separación permite administrar independientemente el audio del menú y la partida.
+### 9.3 Audio Activation
 
-## 10. Sistema de fondos multimedia
+The application attempts to start menu music automatically when browser policies permit it.
+
+Music preloading reduces potential playback latency.
+
+When automatic playback is blocked, the audio system can retry after valid user interaction.
+
+Gameplay audio also attempts initialization after the runtime finishes loading.
+
+Browser autoplay restrictions prevent guaranteeing sound playback without user interaction across all environments.
+
+The existing audio architecture remains responsible for playback and audio context management.
+
+## 10. Multimedia Background System
+
+### Module Structure
 
 ```text
 src/ui/menu/background/
@@ -362,7 +606,7 @@ src/ui/menu/background/
 └── MenuBackgroundController.js
 ```
 
-Se utiliza el patrón Strategy para intercambiar diferentes implementaciones de fondo.
+The multimedia background system uses the Strategy pattern to support interchangeable presentation implementations.
 
 ```mermaid
 classDiagram
@@ -391,26 +635,37 @@ classDiagram
     MenuBackgroundController --> BackgroundStrategy
 ```
 
-Estrategias disponibles:
+### Available Strategies
 
-- Imagen estática.
-- Video animado.
+- Static image.
+- Animated video.
 
-Modos de configuración:
+### Configuration Modes
 
-- Automático.
-- Animado.
-- Estático.
+- Automatic.
+- Animated.
+- Static.
 
-El controlador observa las preferencias, los estados de aplicación y la configuración de movimiento reducido del sistema.
+Automatic mode considers reduced-motion preferences.
 
-El video se libera al comenzar la carga del gameplay.
+The animated background uses gameplay footage encoded in WebM format, with a WebP image available as a static alternative.
 
-## 11. Generación procedural de terreno
+### Optimization Considerations
 
-El sistema de terreno organiza el mundo mediante chunks.
+- Independent execution from the physics simulation.
+- Video suspension when starting gameplay.
+- Static presentation fallback.
+- Reduced-motion support.
+- Multimedia compression.
+- Background resource lifecycle management.
 
-Archivos relevantes:
+The menu background provides visual presentation without requiring the complete gameplay runtime to execute.
+
+## 11. Procedural Terrain Generation
+
+The terrain system organizes the procedural world into chunks.
+
+### Relevant Modules
 
 ```text
 src/terrain/config.js
@@ -422,206 +677,863 @@ src/terrain/terrainManager.js
 src/terrain/terrainPhysics.js
 ```
 
-Responsabilidades:
+### Responsibilities
 
-- Generación determinista mediante semillas.
-- Distribución de materiales.
-- Administración de chunks.
-- Carga y descarga de regiones.
-- Modificación del terreno.
-- Actualización de texturas.
-- Generación de geometría de colisión.
-- Generación de depósitos y cavidades.
+- Deterministic seed-based generation.
+- Material distribution.
+- Chunk management.
+- Region loading and unloading.
+- Terrain modification.
+- Texture updates.
+- Collision geometry generation.
+- Deposit generation.
+- Procedural cave generation.
 
-Esta organización permite trabajar sobre regiones relevantes del mundo en lugar de mantener toda la extensión procedural activa simultáneamente.
+### Chunk-Based Organization
 
-## 12. Física y simulación
+The world is divided into manageable regions.
 
-La física utiliza LiquidFun mediante WebAssembly.
+This organization allows the engine to process relevant areas without keeping the complete procedural world active simultaneously.
 
-El sistema ejecuta pasos físicos fijos de 1/60 segundos, independientemente de la frecuencia de renderizado.
+Benefits include:
 
-La simulación térmica y las reacciones se coordinan a una frecuencia objetivo inferior a la física.
+- Localized terrain updates.
+- Reduced unnecessary processing.
+- Independent region management.
+- Integration with thermal simulation.
+- Integration with collision generation.
+- Improved scalability of procedural environments.
+
+## 12. Physics and Simulation
+
+The physics system uses LiquidFun through WebAssembly.
+
+Physics updates use a fixed timestep of 1/60 seconds, independently of the rendering frequency.
+
+Thermal simulation and material reactions are coordinated at a lower target update frequency than the physics simulation.
+
+### Simulation Flow
 
 ```mermaid
 flowchart TD
-    A[Frame] --> B[Acumulador de tiempo]
-    B --> C[Pasos físicos fijos]
-    C --> D[Colisiones del terreno]
-    D --> E[Fuerzas de gases]
-    E --> F[LiquidFun]
-    F --> G[Temperatura y reacciones]
-    G --> H[Actualización de escena]
-    H --> I[Renderizado]
+    A[Frame] --> B[Time Accumulator]
+    B --> C[Fixed Physics Steps]
+
+    C --> D[Terrain Collisions]
+    D --> E[Gas Forces]
+    E --> F[LiquidFun Physics]
+    F --> G[Thermal Simulation and Reactions]
+    G --> H[Scene Update]
+    H --> I[Rendering]
 ```
 
-### Optimizaciones implementadas
+The diagram represents a simplified simulation flow.
 
-- Spatial Hashing para reducir comparaciones en la detección de interacciones.
-- Procesamiento térmico organizado por chunks.
-- Streaming de partículas.
-- Limitación de pasos físicos por frame.
-- Interpolación visual de partículas.
-- Regulación dinámica de iteraciones físicas.
-- Actualización localizada de colisiones.
-- Culling de regiones no visibles.
-- Separación entre frecuencia física y frecuencia de renderizado.
+### 12.1 Spatial Hashing
 
-Estas optimizaciones buscan disminuir el trabajo innecesario y mejorar la estabilidad del tiempo de frame.
+Spatial Hashing is used to reduce unnecessary comparisons during particle interaction detection.
 
-## 13. Pipeline de renderizado
+Instead of comparing every particle against every other particle, spatial information is organized into cells.
 
-El pipeline gráfico administra la representación de la escena y sus efectos.
+Interaction queries are restricted to relevant neighboring regions.
 
-Incluye:
+```mermaid
+flowchart TD
+    A[Active Particles] --> B[Spatial Hash Grid]
+    B --> C[Neighbor Queries]
+    C --> D[Candidate Interactions]
+    D --> E[Interaction Validation]
+    E --> F[Material Reactions]
+```
 
-- Renderizado del terreno.
-- Representación de partículas.
-- Metaballs para líquidos.
-- Sprites y animaciones.
-- Iluminación dinámica.
-- Sombras y trazado de rayos 2D.
-- Efectos de materiales.
-- Escalado de resolución.
-- Generación de fotogramas.
+The optimization reduces the number of candidate interaction checks compared with a brute-force approach.
 
-La calidad gráfica puede modificarse mediante el sistema de preferencias.
+Its effectiveness depends on particle distribution, cell size, local density, and the number of actual interactions.
 
-## 14. Interfaz del gameplay
+### 12.2 Chunk-Based Thermal Simulation
+
+Thermal processing is organized using spatial chunks.
+
+The objective is to restrict thermal calculations to relevant regions instead of processing the entire procedural environment uniformly.
+
+Responsibilities include:
+
+- Temperature propagation.
+- Thermal interactions between materials.
+- Phase transitions.
+- Localized thermal processing.
+- Integration with procedural terrain.
+- Integration with particle simulation.
+
+This approach complements the chunk-based organization of the procedural world.
+
+### 12.3 Additional Simulation Optimizations
+
+- Particle streaming.
+- Maximum physics steps per frame.
+- Visual particle interpolation.
+- Dynamic physics iteration regulation.
+- Localized collision updates.
+- Culling of non-visible regions.
+- Separation between physics and rendering frequencies.
+- Spatial Hashing.
+- Chunk-based thermal processing.
+
+These techniques aim to reduce unnecessary processing and improve frame-time stability.
+
+Performance improvements should be evaluated through controlled benchmark comparisons.
+
+## 13. Rendering Pipeline
+
+The rendering pipeline coordinates scene representation and graphical effects.
+
+### Responsibilities
+
+- Terrain rendering.
+- Particle rendering.
+- Liquid metaballs.
+- Sprites and animations.
+- Dynamic lighting.
+- Shadows.
+- 2D ray tracing.
+- Material effects.
+- Internal resolution scaling.
+- Final frame composition.
+
+### Conceptual Pipeline
+
+```mermaid
+flowchart TD
+    A[Simulation State] --> B[Scene Representation]
+
+    B --> C[Terrain]
+    B --> D[Particles]
+    B --> E[Entities]
+    B --> F[Visual Effects]
+
+    C --> G[Rendering Pipeline]
+    D --> G
+    E --> G
+    F --> G
+
+    G --> H[Lighting and Shadows]
+    H --> I[Final Frame]
+```
+
+Graphics quality can be modified through the shared settings system.
+
+The rendering and simulation systems remain separate areas of responsibility, although they exchange scene information during gameplay updates.
+
+The graphical rendering and lighting systems were developed collaboratively, with the rendering and ray-tracing work primarily contributed by the project teammate.
+
+## 14. Gameplay User Interface
+
+The gameplay interface provides interaction and visualization layers over the existing simulation.
+
+The UI architecture aims to separate interface behavior from gameplay logic while preserving the existing engine systems.
+
+### 14.1 Heads-Up Display
+
+The HUD presents relevant gameplay information.
+
+Components include:
+
+- Health indicator.
+- Player coordinates.
+- Enemy statistics.
+- Kill counter.
+- Active weapon information.
+- Performance indicators.
+- Audio controls.
+- Ability hotbar.
+- Inventory access.
+- Death screen.
+
+The HUD uses modular CSS and localized text updates.
+
+### 14.2 Hotbar
+
+The hotbar manages ten configurable ability slots.
+
+Features:
+
+- Ability selection using keys 1 through 0.
+- Ability assignment using Shift + number.
+- Persistent ability configuration.
+- Active ability indicators.
+- Material-specific colors.
+- Localized descriptions.
+- Synchronization with the inventory.
+- Context-aware keyboard handling.
+- Event delegation.
+
+The hotbar does not independently own the active tool state.
+
+It interacts with the centralized tool management system.
+
+### 14.3 Inventory System
+
+The inventory replaces the previous tool-panel interaction as the primary interface for browsing materials and abilities.
+
+Main components:
+
+- InventoryController.
+- InventoryView.
+- ToolController.
+
+#### InventoryController
+
+Responsible for:
+
+- Opening and closing the inventory.
+- Coordinating inventory navigation.
+- Handling inventory-specific input.
+- Coordinating tool selection.
+- Synchronizing with the application state.
+
+#### InventoryView
+
+Responsible for:
+
+- Presenting available tools and materials.
+- Organizing inventory categories.
+- Displaying localized information.
+- Representing selected and equipped abilities.
+- Presenting visual interaction states.
+
+#### Interaction
+
+| Input | Action |
+|---|---|
+| Tab | Open or close inventory |
+| Escape | Close inventory |
+| Shift + number | Assign an ability to a hotbar slot |
+
+The application enters the INVENTORY state while the inventory is active.
+
+Gameplay simulation is suspended to prevent enemies, material interactions, and player controls from interfering with inventory navigation.
+
+### Inventory Architecture
+
+```mermaid
+flowchart TD
+    A[Player Input] --> B[InventoryController]
+
+    B --> C[Application State]
+    B --> D[ToolController]
+    B --> E[InventoryView]
+
+    D --> F[Tool Catalog]
+    D --> G[Active Tool State]
+
+    G --> E
+    G --> H[Hotbar]
+    G --> I[Gameplay Runtime]
+```
+
+The inventory and hotbar share centralized tool information rather than maintaining independent active selections.
+
+### 14.4 Centralized Tool Management
+
+ToolController centralizes tool interaction and active tool state.
+
+Responsibilities include:
+
+- Tool selection.
+- Ability navigation.
+- Brush size management.
+- Tool catalog access.
+- Notification of relevant state changes.
+
+This implementation follows the Single Source of Truth principle.
+
+```mermaid
+flowchart LR
+    A[Inventory] --> D[ToolController]
+    B[Hotbar] --> D
+    C[Keyboard Input] --> D
+
+    D --> E[Active Tool State]
+    D --> F[Brush Configuration]
+
+    E --> G[Gameplay]
+    E --> H[Inventory View]
+    E --> I[Hotbar View]
+```
+
+Centralized tool management reduces duplicated state and inconsistent interface behavior.
+
+### 14.5 Contextual Input Management
+
+KeyboardPolicy and application-state checks coordinate when gameplay shortcuts should be processed.
+
+Relevant considerations include:
+
+- Current application state.
+- Repeated keyboard events.
+- Keyboard modifiers.
+- Editable interface elements.
+- Inventory visibility.
+- Pause menu visibility.
+- Cinematic mode.
+
+```mermaid
+flowchart TD
+    A[Input Event] --> B[Contextual Input Policy]
+
+    B --> C{Application Context}
+
+    C -->|PLAYING| D[Gameplay Input]
+    C -->|INVENTORY| E[Inventory Navigation]
+    C -->|PAUSED| F[Pause Navigation]
+    C -->|TUTORIAL| G[Tutorial Interaction]
+    C -->|LOADING| H[Restricted Gameplay Input]
+
+    D --> I[ToolController]
+    E --> I
+```
+
+The diagram represents logical input routing.
+
+It does not imply that every browser event is processed through a single centralized dispatcher.
+
+This approach aims to prevent conflicts between gameplay controls and interface navigation.
+
+### 14.6 Pause Menu
+
+The pause menu provides an independent navigation context during gameplay.
+
+Available options:
+
+- Resume.
+- Restart.
+- Settings.
+- Controls.
+- Main Menu.
+
+The interface supports navigation between subscreens and confirmation dialogs for destructive actions.
+
+The shared settings system is reused rather than duplicated.
+
+Returning to the main menu uses a controlled page reload to discard the previous gameplay runtime.
+
+### 14.7 Cinematic Mode
+
+CinematicModeController provides a dedicated presentation mode accessible through F8.
+
+Its primary purpose is to hide the HTML gameplay interface for:
+
+- Gameplay recording.
+- Screenshot generation.
+- Promotional material.
+- Project demonstrations.
+
+Complete coverage of graphical overlays rendered directly through PixiJS remains subject to further validation.
+
+Direct canvas capture excludes HTML interface elements by design.
+
+## 15. Loading and Onboarding
+
+The loading and onboarding systems coordinate the transition between the main menu and active gameplay.
+
+### Module Structure
 
 ```text
-src/ui/
-├── pauseMenu.js
-├── hotbar.js
-├── toolPanel.js
-├── hudTranslator.js
-└── CinematicModeController.js
+src/core/loading/
+└── LoadingProgress.js
+
+src/ui/loading/
+└── LoadingView.js
+
+src/ui/tutorial/
+└── TutorialView.js
+
+src/styles/
+├── loadingScreen.css
+└── tutorial.css
 ```
 
-### HUD
+### 15.1 LoadingProgress
 
-Representa información de vida, coordenadas, criaturas, bajas, rendimiento y estado de la partida.
+LoadingProgress provides centralized initialization instrumentation.
 
-### Hotbar
+Responsibilities:
 
-Administra diez ranuras de habilidades configurables y persistentes.
+- Track initialization milestones.
+- Measure elapsed time.
+- Notify subscribers.
+- Store stage timing information.
+- Generate startup performance reports.
 
-### ToolPanel
+The system uses performance.now() to measure elapsed time.
 
-Genera dinámicamente las herramientas disponibles a partir de su catálogo.
+### 15.2 LoadingView
 
-### HudTranslator
+LoadingView provides visual feedback during initialization.
 
-Actualiza los textos dinámicos del HUD cuando cambian sus valores o el idioma.
+Features:
 
-### PauseMenu
+- Localized loading messages.
+- Progress indicator.
+- Percentage display.
+- Gameplay tips.
+- Independent presentation lifecycle.
+- Reduced-motion considerations.
 
-Controla la pausa, configuración, reinicio y regreso al menú principal.
+The loading screen is displayed before importing the gameplay runtime.
 
-### CinematicModeController
+This provides immediate feedback while initialization is in progress.
 
-Permite ocultar la interfaz HTML mediante F8.
+### Loading Progress Architecture
 
-La ocultación de elementos gráficos dibujados directamente en PixiJS permanece pendiente.
+```mermaid
+flowchart LR
+    A[Application Startup] --> B[LoadingProgress]
+    C[Game Runtime] --> B
 
-## 15. Benchmark y diagnóstico
+    B --> D[LoadingView]
+    B --> E[Performance Report]
+```
 
-Archivos principales:
+Progress percentages represent predefined initialization milestones rather than actual download completion.
+
+Multiple synchronous initialization stages may occur before the browser renders another frame.
+
+Therefore, the progress indicator is not an exact prediction of remaining initialization time.
+
+### 15.3 TutorialView
+
+TutorialView provides a localized introductory guide before active gameplay begins.
+
+Covered topics:
+
+- Player movement.
+- Propulsion.
+- Combat.
+- Material experimentation.
+- Inventory navigation.
+- Ability selection.
+- Hotbar assignment.
+- Brush size configuration.
+
+The application enters the TUTORIAL state while the introductory dialog is active.
+
+The tutorial uses native dialog behavior to isolate interaction from underlying interface elements.
+
+### Persistent Tutorial Preference
+
+The tutorial provides a "Do not show again" option.
+
+This preference is stored through the shared settings system.
+
+```javascript
+updateSettings({
+    showTutorial: false
+});
+```
+
+### Tutorial Flow
+
+```mermaid
+flowchart TD
+    A[Runtime Initialization Completed] --> B{Tutorial Enabled?}
+
+    B -->|Yes| C[TUTORIAL]
+    B -->|No| F[PLAYING]
+
+    C --> D[Display Onboarding Guide]
+    D --> E[Save Tutorial Preference]
+    E --> F
+```
+
+Reopening the tutorial from the Controls menu remains a planned usability improvement.
+
+## 16. Benchmarking and Performance Diagnostics
+
+### Relevant Modules
 
 ```text
 src/debug/benchmark.js
 src/debug/gridOverlay.js
+src/core/loading/LoadingProgress.js
 ```
 
-El benchmark permite observar el comportamiento de diferentes subsistemas del videojuego.
+The project includes dedicated instrumentation for runtime performance analysis and startup measurements.
 
-Métricas disponibles incluyen:
+### 16.1 Runtime Benchmark
 
-- FPS.
-- Tiempo de frame.
-- Tiempo de procesamiento por subsistema.
-- Cantidad de partículas.
-- Cantidad de chunks.
-- Carga física.
-- Celdas térmicas.
-- Entidades.
-- Luces.
-- Resolución interna.
+The runtime benchmark provides information about the behavior of different game subsystems.
 
-El sistema facilita identificar cuellos de botella y evaluar el impacto de optimizaciones.
+Available metrics include:
 
-## 16. Patrones de diseño
+- Current FPS.
+- Average FPS.
+- Average frame time.
+- P95 frame time.
+- Subsystem processing times.
+- Particle count.
+- Chunk count.
+- Physics workload.
+- Thermal cell count.
+- Entity count.
+- Active lights.
+- Internal rendering resolution.
 
-| Patrón o técnica | Aplicación |
+The benchmark supports:
+
+- Bottleneck identification.
+- Comparison between optimization strategies.
+- Performance regression detection.
+- Graphics configuration evaluation.
+- Simulation workload analysis.
+
+### 16.2 Debugging Tools
+
+The application provides diagnostic interfaces for development and performance analysis.
+
+Available shortcuts include:
+
+| Shortcut | Function |
 |---|---|
-| Observer | Configuración, idioma y estados |
-| Strategy | Fondos multimedia |
-| Factory | Controles de configuración |
-| State Machine | Estados de aplicación |
-| View/Controller | Navegación y configuración |
-| Dependency Injection | Constructores y callbacks |
-| Event Delegation | Eventos de interfaz |
-| Lazy Loading | Inicialización del gameplay |
-| Declarative Configuration | Esquemas de preferencias |
+| F8 | Cinematic mode |
+| F9 | Debug panel |
+| F10 | Benchmark |
+| G | Cell grid visualization |
+| C | Chunk visualization |
+| M | Greedy Meshing toggle |
 
-Los patrones se incorporan para resolver responsabilidades concretas, evitando dependencias innecesarias.
+Diagnostic tools provide visibility into internal engine behavior without requiring permanent debug information in the standard gameplay interface.
 
-## 17. Principios de arquitectura
+### 16.3 Startup Performance
 
-### Single Responsibility Principle
+Startup instrumentation measures initialization separately from runtime frame performance.
 
-Los componentes poseen responsabilidades diferenciadas.
+A recorded local development-mode startup produced the following results:
 
-### Open/Closed Principle
+| Initialization Stage | Duration |
+|---|---:|
+| Preparation | 468 ms |
+| Engine and dependencies | 1410 ms |
+| Graphics initialization | 64 ms |
+| Asset loading | 318 ms |
+| World setup | 2 ms |
+| Rendering pipeline setup | 2 ms |
+| Gameplay systems | 186 ms |
+| **Total measured duration** | **2450 ms** |
 
-Los esquemas de configuración y estrategias de fondo permiten incorporar funcionalidades con modificaciones localizadas.
+### Startup Time Distribution
 
-### Separation of Concerns
+```mermaid
+pie showData
+    title Startup Time by Stage (ms)
+    "Engine and dependencies" : 1410
+    "Preparation" : 468
+    "Asset loading" : 318
+    "Gameplay systems" : 186
+    "Graphics initialization" : 64
+    "World setup" : 2
+    "Rendering pipeline setup" : 2
+```
 
-La simulación se mantiene diferenciada de la representación y la navegación.
+Engine and dependency initialization represents approximately 57.6% of the recorded startup duration.
 
-### Low Coupling
+This identifies runtime import and dependency initialization as the largest measured startup stage in this sample.
 
-Los observadores, callbacks e interfaces de comunicación reducen dependencias directas entre componentes.
+### Measurement Limitations
 
-### High Cohesion
+The recorded results correspond to a single local Vite development-mode execution.
 
-Las funcionalidades relacionadas se organizan dentro de módulos específicos.
+Stage durations represent elapsed intervals between initialization milestones rather than isolated CPU execution times.
 
-## 18. Ciclo de vida y deuda técnica
+The measurement does not include:
 
-El motor del gameplay conserva actualmente varios recursos y objetos compartidos a nivel de módulo.
+- Complete time to the first playable frame.
+- Tutorial reading time.
+- Repeated cold-cache comparisons.
+- Repeated warm-cache comparisons.
+- Production build performance comparisons.
 
-El regreso al menú utiliza una recarga completa de página para descartar el entorno de ejecución de la partida anterior.
+The results establish an initial performance baseline.
 
-Una futura refactorización deberá incorporar un ciclo de vida explícito del motor y gestionar:
+They do not independently demonstrate a performance improvement over previous versions.
 
-- Bucle de actualización.
-- Temporizadores.
-- MessageChannel.
-- Eventos globales.
-- Suscripciones.
-- Recursos de PixiJS.
-- Recursos de LiquidFun.
+Further measurements should be collected using the production build.
+
+## 17. Design Patterns and Architectural Principles
+
+The architecture incorporates design patterns and principles to address specific software responsibilities.
+
+### 17.1 Design Patterns
+
+| Pattern or Technique | Application |
+|---|---|
+| Observer | Application state, settings, language, tool state, and loading progress |
+| Strategy | Static and animated multimedia backgrounds |
+| Factory | Settings control creation |
+| State Machine | Application states and navigation |
+| View/Controller | Menu, settings, and inventory architecture |
+| Dependency Injection | Constructor dependencies and callbacks |
+| Event Delegation | Interface event handling |
+| Lazy Loading | Deferred gameplay initialization |
+| Declarative Configuration | Settings schemas |
+| Single Source of Truth | Shared preferences and tool state |
+| Composition Root | Application service initialization |
+| Contextual Input Policy | Context-aware keyboard interaction |
+| Instrumentation | Startup and runtime performance analysis |
+
+### 17.2 Observer Pattern
+
+Observers allow components to react to state changes without introducing unnecessary direct dependencies.
+
+Applications include:
+
+- Application state changes.
+- Preference updates.
+- Language changes.
+- Loading progress.
+- Tool selection changes.
+
+```mermaid
+flowchart TD
+    A[Shared State] --> B[Notification]
+
+    B --> C[Observer A]
+    B --> D[Observer B]
+    B --> E[Observer C]
+```
+
+### 17.3 Strategy Pattern
+
+The background system uses interchangeable implementations to support static and animated presentation modes.
+
+This allows presentation behavior to change without modifying the entire main menu.
+
+### 17.4 Factory Pattern
+
+The settings control factory centralizes the creation of reusable interface controls.
+
+The declarative configuration schema describes the required controls, while the factory handles their construction.
+
+### 17.5 Dependency Injection
+
+Components receive dependencies through constructors and callbacks when appropriate.
+
+This reduces the need for components to construct or locate unrelated services internally.
+
+### 17.6 Single Responsibility Principle
+
+Components are organized around distinct intended responsibilities.
+
+Examples:
+
+- LoadingProgress measures initialization.
+- LoadingView presents loading information.
+- TutorialView manages onboarding presentation.
+- SettingsController coordinates preference interactions.
+- MenuMusicPlayer manages music playback.
+
+### 17.7 Open/Closed Principle
+
+Declarative settings schemas and interchangeable background strategies support localized extensions without requiring extensive modification of unrelated modules.
+
+### 17.8 Separation of Concerns
+
+The architecture distinguishes:
+
+- Simulation.
+- Rendering.
+- Application navigation.
+- Configuration.
 - Audio.
-- Entidades y managers.
-- Recursos de simulación.
+- Input management.
+- Interface presentation.
+- Performance instrumentation.
 
-La implementación actual prioriza la estabilidad y compatibilidad con el motor existente.
+### 17.9 Low Coupling
 
-## 19. Trabajo pendiente
+Observers, callbacks, and injected dependencies reduce unnecessary direct relationships between components.
 
-- Completar internacionalización del catálogo de herramientas.
-- Completar el modo cinematográfico.
-- Incorporar recursos multimedia definitivos.
-- Verificar licencias de distribución.
-- Eliminar archivos duplicados.
-- Revisar consumo de memoria y rendimiento.
-- Completar pruebas de integración.
-- Implementar eventualmente un ciclo de vida completo del motor.
+### 17.10 High Cohesion
 
-## 20. Conclusión
+Related responsibilities are grouped into specialized modules.
 
-Cave Explorer combina simulación física, generación procedural, procesamiento gráfico y una arquitectura modular de aplicación.
+The architecture applies these principles where they solve concrete problems.
 
-La evolución del proyecto busca preservar sus sistemas originales mientras mejora la mantenibilidad, extensibilidad, experiencia de usuario y organización de responsabilidades.
+They represent architectural goals rather than a claim of complete SOLID compliance throughout the existing codebase.
+
+## 18. Application Lifecycle and Technical Debt
+
+The gameplay runtime currently retains several shared objects and resources at module level.
+
+JavaScript dynamic imports are cached by the browser's module system.
+
+Consequently, importing the gameplay runtime again does not guarantee complete engine reinitialization.
+
+### 18.1 Controlled Page Reload
+
+The current return-to-menu implementation uses a controlled page reload.
+
+Benefits:
+
+- Discard the previous runtime context.
+- Avoid duplicate update loops.
+- Avoid retaining previous gameplay entities.
+- Reinitialize application services.
+- Preserve persistent preferences.
+
+This approach prioritizes compatibility with the existing engine.
+
+It does not represent a complete explicit runtime lifecycle.
+
+### 18.2 Future Runtime Lifecycle
+
+A future runtime architecture could introduce explicit lifecycle operations such as:
+
+```javascript
+runtime.initialize();
+runtime.start();
+runtime.pause();
+runtime.resume();
+runtime.destroy();
+```
+
+These operations represent a proposed design rather than an implemented public API.
+
+A complete lifecycle implementation would need to manage:
+
+- Gameplay update loops.
+- Timers.
+- MessageChannel resources.
+- Global event listeners.
+- Observer subscriptions.
+- PixiJS resources.
+- LiquidFun resources.
+- Audio contexts.
+- Audio nodes.
+- Entities.
+- Managers.
+- Particle resources.
+- Terrain and simulation data.
+
+### 18.3 Known Limitations
+
+Current limitations include:
+
+- Browser-dependent audio autoplay.
+- Controlled page reload for complete runtime reset.
+- Tutorial reentry from Controls not yet implemented.
+- Remaining localization validation.
+- Incomplete validation of cinematic overlay coverage.
+- Startup measurements that do not include the first playable frame.
+- Limited automated integration and regression testing.
+
+The current implementation prioritizes incremental improvements and compatibility over a high-risk engine lifecycle rewrite before release.
+
+## 19. Development Contributions
+
+Cave Explorer is a collaborative game development project.
+
+The architecture described in this document represents the combined project rather than the work of a single developer.
+
+### S1LenTT — Game Developer and Software Architecture
+
+Main contributions:
+
+#### Software Architecture
+
+- Modular application architecture.
+- Application state management.
+- Separation between main menu and gameplay runtime.
+- Deferred engine initialization.
+- Shared settings infrastructure.
+- Persistent user preferences.
+- Observer-based communication.
+
+#### Performance Engineering
+
+- Spatial Hashing optimization.
+- Reduction of unnecessary particle interaction checks.
+- Chunk-based thermal simulation optimization.
+- Benchmarking and performance analysis.
+- Subsystem performance diagnostics.
+- Startup instrumentation.
+
+#### User Interface and User Experience
+
+- Main menu architecture.
+- UI/UX redesign.
+- Shared settings interface.
+- Pause menu navigation.
+- Inventory system.
+- Hotbar interaction.
+- Centralized tool management.
+- Contextual keyboard handling.
+- Internationalization.
+- Loading screen.
+- Introductory tutorial.
+- Multimedia presentation.
+- Menu audio integration.
+
+### Collaborative Contributions
+
+The project teammate contributed to the graphical and rendering systems, including dynamic lighting and 2D ray tracing.
+
+The existing simulation, gameplay, and rendering systems provide the foundation on which the application architecture and interface redesign were developed.
+
+Individual contributions are identified to distinguish software architecture and optimization work from graphical development responsibilities.
+
+## 20. Release Validation and Future Work
+
+### 20.1 Release Validation
+
+Before public distribution:
+
+- Verify music and asset distribution licenses.
+- Complete developer credits.
+- Validate both supported languages.
+- Verify audio behavior across supported browsers.
+- Validate tutorial preference persistence.
+- Test inventory navigation.
+- Test pause and resume transitions.
+- Test gameplay restart.
+- Test return-to-menu behavior.
+- Perform extended memory stability tests.
+- Run repeatable performance benchmarks.
+- Measure production startup performance.
+- Validate the production build.
+- Verify itch.io embedding behavior.
+- Review obsolete or duplicated assets.
+
+### 20.2 Future Improvements
+
+Potential future improvements include:
+
+- Reopen the tutorial from the Controls menu.
+- Complete cinematic overlay integration.
+- Introduce an explicit runtime lifecycle.
+- Expand automated integration testing.
+- Expand regression testing.
+- Improve startup instrumentation with a first-playable-frame milestone.
+- Evaluate further optimizations using controlled benchmark measurements.
+
+Future architectural changes should be justified by measurable improvements or concrete maintenance requirements.
+
+## 21. Conclusion
+
+Cave Explorer combines procedural generation, particle physics, material interactions, thermal simulation, and advanced 2D rendering with a modular application architecture.
+
+The evolution of the project aims to preserve existing simulation and rendering systems while improving:
+
+- Software maintainability.
+- Application navigation.
+- Initialization management.
+- User experience.
+- Configuration reuse.
+- Internationalization.
+- Input coordination.
+- Performance observability.
+- Extensibility.
+
+The architecture favors practical separation of responsibilities, measurable optimization, and incremental refactoring over unnecessary complexity.
+
+The project demonstrates the application of software engineering principles, game development architecture, performance optimization, and browser-based technologies within an interactive physics sandbox.
